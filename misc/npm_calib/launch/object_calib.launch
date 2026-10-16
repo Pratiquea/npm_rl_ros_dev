@@ -1,0 +1,36 @@
+<launch>
+  <!-- Interactive <mocap body> -> object_link calibration -->
+  <arg name="object" default="parallelopiped"/>
+  <arg name="optitrack" default="true"/>
+  <arg name="rviz" default="true"/>
+  <!-- The NVIDIA 570 GLX driver segfaults when interactive-marker
+       rotate drag runs continuously; -->
+  <arg name="software_gl" default="false"/>
+  <arg name="npz_path"
+       default="$(find npm_launch)/models/Paralelopiped/Paralelopiped.npz"/>
+  <arg name="calib_file"
+       default="$(find npm_calib)/config/$(arg object)_calib.yaml"/>
+
+  <include file="$(find mocap_optitrack)/launch/mocap.launch"
+           if="$(arg optitrack)"/>
+  <node pkg="tf2_ros" type="static_transform_publisher" name="mocap_to_world"
+        args="-0.5 -0.5 0 -0.7071 0 0 0.7071 world mocap_world"
+        if="$(arg optitrack)"/>
+
+  <node pkg="npm_calib" type="object_calib_node.py" name="object_calib"
+        output="screen">
+    <rosparam command="load" file="$(find npm_launch)/config/npm.yaml"/>
+    <param name="npz_path" value="$(arg npz_path)"/>
+    <param name="calib_file" value="$(arg calib_file)"/>
+    <param name="parent_frame" value="$(arg object)"/>
+    <!-- Every object calibrates into object_link, only the parent varies. -->
+    <param name="child_frame" value="object_link"/>
+    <param name="marker_scale" value="0.5"/>
+  </node>
+
+  <node pkg="rviz" type="rviz" name="rviz_object_calib"
+        args="-d $(find npm_calib)/rviz/object_calib.rviz" if="$(arg rviz)">
+    <env name="LIBGL_ALWAYS_SOFTWARE" value="1" if="$(arg software_gl)"/>
+    <env name="__GL_SHADER_DISK_CACHE" value="0" unless="$(arg software_gl)"/>
+  </node>
+</launch>
