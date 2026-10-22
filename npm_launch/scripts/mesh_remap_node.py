@@ -30,6 +30,8 @@ class MeshRemap(object):
             return resource
         name = os.path.basename(resource)
         stem = os.path.splitext(name)[0]
+        if "Drum_" in stem:
+            stem = "Drum"
         out = "package://%s/%s/%s/%s" % (self.package, self.models_dir, stem, name)
         if resource not in self.seen:
             self.seen.add(resource)

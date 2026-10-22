@@ -1,20 +1,153 @@
 viz:
-  arrow_len: 1.0          # rviz force-arrow length (m) at force_clip
+  arrow_len: 1.0          # rviz force-arrow length (m) at force_max
 
+# Common / connection params (cross-phase). Phase-specific params live under the
+# align:/push:/retreat: groups below.
 exec:
   dry_run: False              # build the bosdyn command but NEVER send it
-  hostname: 192.168.80.3      # Robot IP; REQUIRED when dry_run:=false (real robot);
-  verbose: false              # bosdyn setup_logging verbosity
+  hostname: 192.168.80.3      # Robot IP; required when dry_run:=false (real robot);
+  verbose: true               # per-phase/subphase executor prints
+  bosdyn_verbose: false       # bosdyn SDK setup_logging verbosity
+  interactive: false          # block for enter at phase gates (testing only)
+  time_sync_timeout: 15.0     # per-attempt wait_for_sync timeout (s)
+  time_sync_retries: 3        # wait_for_sync retry count on TimedOutError
   root_frame: odom            # odom or vision corresponding to the frame the arm command is issued in
-  object_frame: object_1      # mocap object TF frame in which the push point is tracked
-  force_clip: 85.0            # hard F_norm upper bound (N);
+  object_frame: object_link   # calibrated object LINK frame (npm_calib); push_point is in
+                              # link coords, so tracking the raw mocap body would be wrong
+  force_clip: 75.0            # hard F_norm upper bound (N); == sim force_max
   watchdog_margin: 15.0       # stop arm if EE wrench exceeds clip + margin (N)
-  approach_eps: 0.10          # offset behind the contact along -push_dir (m)
-  loop_rate: 40.0             # push phase re-issue / monitor rate (Hz)
+  tool_tip_x: 0.24            # pusher-tip offset 
+  tool_tip_z: -0.028          # pusher-tip offset 
+  loop_rate: 40.0             # push/retreat re-issue / monitor rate (Hz)
   cmd_horizon: 0.6            # per-issue Cartesian trajectory horizon (s); > 1/loop_rate
-  contact_eps: 2.0            # EE force below this after contact means contact_lost (N)
-  approach_force: 6.0         # small F_norm (N) commanded while driving in, before contact
-  contact_made_n: 5.0         # EE force above this during a push = "contact made" (N)
-  ramp_time: 0.5              # ramp approach_force. Force ramps up to F_norm over this time (s)
   tf_timeout: 0.2             # per-tick TF lookup timeout (s)
-  retreat_dist: 0.2           # retreat distance along -push_dir after contact (m)
+
+# ALIGN: base pre-walk behind the contact, then arm-only standoff move.
+align:
+  align_standoff: 0.15        # arm ee positions itself this far in front of contact on push axis (m)
+  base_standoff: 0.68          # base standoff distance behind contact (m)
+  base_walk_timeout: 15.0     # max time to wait for base walk to complete (s)
+  base_max_lin_vel: 0.5       # SE2 velocity limit, base pre-walk linear (m/s)
+  base_max_ang_vel: 0.75      # SE2 velocity limit, base pre-walk angular (rad/s)
+  hold_max_lin_vel: 1.0       # body-locked arm hold, tip speed cap during the walk (m/s);
+                              # keep above base_max_lin_vel or the hand trails the body
+  hold_max_accel: 2.0         # body-locked arm hold, tip acceleration cap (m/s^2)
+  walk_reissue_rate: 2.5      # hold + SE2 goal re-issue rate during the walk (Hz); a fast
+                              # re-issue supersedes the base step plan and it never walks
+  carry_hand_x: 0.47          # arm carry pose, body-frame hand x (m)
+  carry_hand_z: 0.43          # arm carry pose, body-frame hand z (m)
+  carry_move_time: 2.5        # time budget for the carry-pose retract move (s)
+  carry_max_lin_vel: 0.25     # carry retract, hand linear speed cap (m/s)
+  carry_max_accel: 0.3        # carry retract, hand acceleration cap (m/s^2)
+
+  # Base heading
+  aim_mode: pivot             # pivot | push_dir 
+  aim_cone: 35.0              # deg, 
+  support_eps: 0.015          # m 
+  min_lever: 0.05             # m
+
+# APPROACH: 
+approach:
+  approach_vel: 0.08          # m/s, pusher-tip speed while driving in
+  approach_accel: 0.25        # m/s^2, acceleration cap on that drive
+  approach_overshoot: 0.02    # m
+  approach_timeout: 8.0       # s
+  bias_window: 0.3            # s
+  stall_window: 0.5           # s 
+  force_ceiling: 30.0         # N
+  stall_eps: 0.008            # m 
+
+# PUSH: ramp force into the object. The base stays planted throughout.
+push:
+  push_force_start: 5.0       # F_norm (N)
+  contact_made_n: 4.0         # 3.6 parallelopiped EE force above this = "contact made" (N),
+  contact_eps: 3.0            # EE force below this after contact means contact_lost (N)
+  contact_lost_grace: 0.4     # EE force must stay below contact_eps this long (s)
+  ramp_time: 0.5              # ramp push_force_start up to F_norm over this time (s)
+
+# BODY ASSIST:
+topple:
+  tilt_root_frame: world      # root frame where tilt is measured
+  tilt_axis: push_normal      # rotation axis about which the tilt is measured,
+                              # n = up x f_hat, f_hat taken at push start
+  tilt_min_deg: 10.0          # tilt degree threshold
+  reach_assist: true          # enable the reach-mode assist
+  body_vel: 0.15              # forward body-frame crawl speed (m/s) during the assist
+  max_body_travel: 0.5        # hard cap (m) on body displacement from the latch pose
+  reach_max_body_travel: 0.5  
+  stall_window: 0.5           # window (s) over which tip advance on the push axis is measured
+  stall_eps: 0.01             # tip advance (m) below which, over that window, the arm stalls
+  crawl_stall_window: 1.0     # s, measurement window for tip stall during crawl
+  crawl_stall_frac: 0.7       # frac < (tip disp/ body disp) means stalled.
+  crawl_stall_eps: 0.01       # m, lower bound on fraction
+  crawl_stall_hold: 0.5       # s, stall must hold this long continuously to end the crawl
+  load_grace: 0.5             # grace (s) for the tip to re-load 
+  vel_end_time: 0.5           # lifetime (s) 
+  duration_override: true     
+  max_time_beyond_duration_override: 4.0   # hard cap (s) on  override
+  tilt_rise_eps_deg: 0.5      # tilt gain (deg)
+
+  gap_break_enable: true      # true = enable geometry based contact break detection
+  gap_break: 0.25             # m, gap between tip and push point. lower bound is
+                              # align_standoff (0.15), maybe change this behaviour?
+  gap_break_window: 0.4       # s, window over which gap should exceed thresh to be considered a break
+  escape_enable: true         # enable velocity based contact break detection
+  gap_warn: 0.12              # m, vel escape detection starts after this thresh
+  v_escape: 0.30              # m/s, vel thresh for gap detection, along push dir
+  v_escape_window: 0.4        # s, window over which the vel thresh is measured
+
+  # RECONTACT: 
+  recontact_wait: 2.5         # s
+  recontact_settle: 0.5       # s 
+
+  # RECENTER: 
+  recenter: true
+  recenter_target_reach: 0.8 # tip reach 
+  recenter_manip_min: 0.05    
+  recenter_min_reach: 0.79    # floor (m)
+  recenter_max_travel_cap: 0.40  # hard ceiling (m)
+  recenter_timeout: 3.0       # s
+  recenter_body_vel: 0.15     # m/s; 
+  recenter_track_orientation: true  
+  recenter_pitch_band: 25.0   # deg,
+  recenter_pitch_rate: 30.0   # deg/s 
+  recenter_clearance_gate: true  
+
+  # AIM TRACKING. 
+  aim_track: false             
+  aim_yaw_rate: 10.0          # deg/s 
+  aim_gain: 1.0               # 1/s, 
+  aim_deadband: 5.0           # deg 
+  aim_yaw_max: 20.0           # deg,
+
+# CLEARANCE:
+clearance:
+  samples: 2000               
+  bbox_tol: 0.005             # m
+  half_len: 0.55               
+  half_width: 0.25            # Spot's body is 1.10 x 0.50 x 0.19 m
+  half_height: 0.10
+  front_margin: 0.05           
+  side_margin: 0.05           
+  over_margin: 0.05           
+  under_margin: 0.05          
+  viz_rate: 5.0               # Hz for /npm/executor/body_box + /npm/executor/clearance_pts;
+
+# RETREAT: 
+retreat:
+  min_hand_body_x: 0.6        # near-reach floor; keep hand at least this far in front of body (m)
+  reach_signal: shoulder_radius  # near-singularity signal: "shoulder_radius" | "manipulability"
+  max_tip_reach: 0.93         # far-reach limit (m): radial pusher-tip distance from the
+                              # shoulder pivot (0.292, 0, 0.188 in body), the measure the
+                              # published reach spec uses. Geometric max 0.99 m.
+  manip_min: 0.02             # Yoshikawa index below which the arm is treated as near-singular
+  retreat_hold_force: 10.0    # steady force (N) the arm holds on the object while base recedes
+  release_time: 1.0           # seconds to linearly decay the held force to zero
+  safe_object_dist: 0.15      # hand-to-object clearance (m) that ends the arm retract
+  base_offset_rate: 0.15      # growth rate (m/s) of the backward body offset during back-off
+  max_base_offset: 0.5        # cap (m) on the backward body offset behind the hand
+  retract_cmd_period: 0.4     # min interval (s) between base SE2 reissues during retract
+                              # (40 Hz reissue never lets the base step; goal is constant)
+  retreat_deadline: 15.0      # overall wall-clock budget (s) for the whole coordinated retreat
+  base_max_lin_vel: 0.5       # SE2 velocity limit, base back-up linear (m/s)
+  base_max_ang_vel: 0.75      # SE2 velocity limit, base back-up angular (rad/s)

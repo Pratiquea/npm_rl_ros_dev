@@ -1,0 +1,21 @@
+<launch>
+  <!-- ExecutePush action server driven by a human hand (npm_control/hand_push_server.py)-->
+  <arg name="object" default="parallelopiped"/>
+  <!-- empty = npz_path from config/objects/<object>.yaml; set only to override it -->
+  <arg name="npz_path" default=""/>
+  <arg name="object_profile" value="$(find npm_launch)/config/objects/$(arg object).yaml"/>
+  <!-- object displacement (m) above which the push counts as contact -->
+  <arg name="move_thr" default="0.02"/>
+  <arg name="xterm" default="true"/>
+  <arg name="launch_prefix" default="xterm -e" if="$(arg xterm)"/>
+  <arg name="launch_prefix" default="" unless="$(arg xterm)"/>
+
+  <node pkg="npm_control" type="hand_push_server.py" name="hand_push_server"
+        output="screen" required="true" launch-prefix="$(arg launch_prefix)">
+    <rosparam command="load" file="$(find npm_launch)/config/npm.yaml"/>
+    <rosparam command="load" file="$(arg object_profile)" subst_value="true"/>
+    <param name="npz_path" value="$(arg npz_path)" if="$(eval arg('npz_path') != '')"/>
+    <param name="root_frame" value="world"/>
+    <param name="hand/move_thr" value="$(arg move_thr)"/>
+  </node>
+</launch>

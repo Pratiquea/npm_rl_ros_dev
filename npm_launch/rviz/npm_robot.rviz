@@ -201,8 +201,7 @@ Visualization Manager:
       Marker Topic: /npm/push_marker
       Name: PushForce
       Namespaces:
-        npm_confirm: true
-        npm_push: true
+        {}
       Queue Size: 100
       Value: true
     - Class: rviz/Marker
@@ -210,7 +209,7 @@ Visualization Manager:
       Marker Topic: /npm/executor/aim
       Name: PushAim
       Namespaces:
-        npm_aim: true
+        {}
       Queue Size: 100
       Value: true
     - Class: rviz/Marker
@@ -261,6 +260,8 @@ Visualization Manager:
         base_link:
           Value: true
         body:
+          Value: true
+        drum:
           Value: true
         feet_center:
           Value: true
@@ -314,8 +315,6 @@ Visualization Manager:
           Value: true
         odom:
           Value: true
-        parallelopiped:
-          Value: true
         real_front_rail:
           Value: true
         real_rear_rail:
@@ -359,7 +358,7 @@ Visualization Manager:
       Tree:
         world:
           mocap_world:
-            parallelopiped:
+            drum:
               object_link:
                 {}
             spot_body_mocap:
@@ -846,13 +845,13 @@ Visualization Manager:
       Show Trail: false
       Value: false
     - Class: rviz/Marker
-      Enabled: false
+      Enabled: true
       Marker Topic: /npm/debug/object_mesh
       Name: ObjectMesh
       Namespaces:
-        {}
+        object_mesh: true
       Queue Size: 100
-      Value: false
+      Value: true
     - Class: rviz/MarkerArray
       Enabled: false
       Marker Topic: /npm/debug/settled_snapshots

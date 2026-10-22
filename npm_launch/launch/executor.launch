@@ -1,0 +1,29 @@
+<launch>
+  <!-- ExecutePush action server (npm_control/executor_node.py)  -->
+  <arg name="dry_run" default="true"/>
+  <arg name="hostname" default="192.168.80.3"/>
+  <arg name="object" default="parallelopiped"/>
+  <!-- Object model-->
+  <!-- empty = npz_path from config/objects/<object>.yaml; set only to override it -->
+  <arg name="npz_path" default=""/>
+  <arg name="object_profile" value="$(find npm_launch)/config/objects/$(arg object).yaml"/>
+  <!-- pressing Enter at push/settle phase boundaries need a terminal -->
+  <arg name="interactive" default="false"/>
+  <arg name="xterm" default="$(arg interactive)"/>
+  <arg name="launch_prefix" default="xterm -e" if="$(arg xterm)"/>
+  <arg name="launch_prefix" default="" unless="$(arg xterm)"/>
+
+  <node pkg="npm_control" type="executor_node.py" name="executor_node"
+        output="screen" required="true" launch-prefix="$(arg launch_prefix)">
+    <!-- env-level flat params -->
+    <rosparam command="load" file="$(find npm_launch)/config/npm.yaml"/>
+    <!-- exec/, align/, push/, retreat/, viz/ params -->
+    <rosparam command="load" file="$(find npm_launch)/config/executor_node.yaml"/>
+    <rosparam command="load" file="$(arg object_profile)" subst_value="true"/>
+    <!-- these come last so the launch args override the yaml values -->
+    <param name="npz_path" value="$(arg npz_path)" if="$(eval arg('npz_path') != '')"/>
+    <param name="exec/dry_run" value="$(arg dry_run)"/>
+    <param name="exec/hostname" value="$(arg hostname)"/>
+    <param name="exec/interactive" value="$(arg interactive)"/>
+  </node>
+</launch>

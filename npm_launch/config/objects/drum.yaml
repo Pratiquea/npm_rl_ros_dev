@@ -1,0 +1,9 @@
+object_body: drum                          
+object_parent_frame: drum                  # Motive pivot frame
+object_pose_topic: /mocap_node/drum/pose   # rigid-body pose, frame mocap_world
+
+npz_path: $(env HOME)/gits/nonprehensile_object_manipulation/dataset/primitives/Drum/Drum.npz
+pcl_resample:
+  mesh_path: $(env HOME)/gits/nonprehensile_object_manipulation/dataset/primitives/Drum/Drum_outer.obj  
+snapshot:
+  mesh_path: $(env HOME)/gits/nonprehensile_object_manipulation/dataset/primitives/Drum/Drum_outer.obj

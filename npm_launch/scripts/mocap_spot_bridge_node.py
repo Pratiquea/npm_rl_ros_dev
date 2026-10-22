@@ -95,6 +95,12 @@ class Bridge(object):
             t_ref = b.header.stamp
             t_mocap = t_ref - rospy.Duration(self.td) \
                 if self.apply_time_align else t_ref
+            try:
+                latest = self.buf.get_latest_common_time(self.world, self.mocap_body)
+                if t_mocap > latest:
+                    t_mocap = latest
+            except tf2_ros.TransformException:
+                t_mocap = rospy.Time(0)
             a = self.buf.lookup_transform(self.world, self.mocap_body,
                                           t_mocap,
                                           rospy.Duration(self.lookup_timeout))
