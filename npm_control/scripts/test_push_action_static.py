@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
 test_push_action_static: tests executor_node with one ExecutePush goal without 
-the presence of an object. The goal/object point is defined spot body frame for 
-convenience and then transformed to the object frame for ExecutePushGoal.
+the presence of an object
 
 rosrun npm_control test_push_action_static.py --force-mag 30 --object-pos 1.0 0.0 0.3
 """
@@ -71,10 +70,13 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--force-mag", type=float, default=10.0, dest="force_mag",
                         help="push force magnitude (N), along object +x")
-    parser.add_argument("--loc-idx", type=int, default=0, dest="loc_idx",
-                        help="point-cloud index (logging)")
+    # Default -1, the executor's sentinel for "use push_point". This rig pushes the
+    # object ORIGIN, which is not a point-cloud point, so no index can name it.
+    parser.add_argument("--loc-idx", type=int, default=-1, dest="loc_idx",
+                        help="point-cloud index; <0 (default) keeps the explicit "
+                             "object-origin push_point below")
     parser.add_argument("--duration", type=float, default=3.0, help="push duration (s)")
-    parser.add_argument("--object-frame", default="object", dest="object_frame",
+    parser.add_argument("--object-frame", default="object_link", dest="object_frame",
                         help="object TF frame the executor tracks (match the executor)")
     parser.add_argument("--root-frame", default="odom", dest="root_frame",
                         help="parent frame for the static object TF")
@@ -135,7 +137,6 @@ def main():
     goal.duration = config.duration
     goal.root_frame = ""
 
-    # Visualize the push point and dir
     marker_pub = rospy.Publisher("push_test_marker", MarkerArray, queue_size=1, latch=True)
     markers = _make_markers(config.object_frame, goal.push_point, goal.force_body,
                             config.force_mag)
@@ -143,7 +144,7 @@ def main():
     rospy.loginfo("Published push marker on 'push_test_marker' (frame=%s). "
                   "Inspect in rviz.", config.object_frame)
 
-    # need user confirmation before commanding any motion.
+    # need user confirmation
     try:
         ans = input("Send goal? [y/N] ") 
     except NameError:
