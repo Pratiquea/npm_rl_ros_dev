@@ -10,3 +10,9 @@
 [submodule "sensors/livox_ros_driver2"]
 	path = sensors/livox_ros_driver2
 	url = https://github.com/Livox-SDK/livox_ros_driver2.git
+[submodule "npm_perception/FAST-LIVO2"]
+	path = npm_perception/FAST-LIVO2
+	url = https://github.com/hku-mars/FAST-LIVO2.git
+[submodule "npm_perception/rpg_vikit"]
+	path = npm_perception/rpg_vikit
+	url = https://github.com/xuankuzcr/rpg_vikit.git
