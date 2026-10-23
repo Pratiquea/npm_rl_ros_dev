@@ -1,0 +1,12 @@
+[submodule "sensors/Livox-SDK2"]
+	path = sensors/Livox-SDK2
+	url = https://github.com/Livox-SDK/Livox-SDK2.git
+[submodule "sensors/librealsense"]
+	path = sensors/librealsense
+	url = https://github.com/IntelRealSense/librealsense.git
+[submodule "sensors/realsense-ros"]
+	path = sensors/realsense-ros
+	url = git@github.com:robowork/realsense-ros.git
+[submodule "sensors/livox_ros_driver2"]
+	path = sensors/livox_ros_driver2
+	url = https://github.com/Livox-SDK/livox_ros_driver2.git
