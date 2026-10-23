@@ -1,0 +1,88 @@
+common:
+  img_topic: "/l515/color/image_rect_color"   #Undistorted image topic
+  lid_topic: "/l515/depth/color/points"   
+  imu_topic: "/l515/imu"
+  img_en: 1
+  lidar_en: 1
+  ros_driver_bug_fix: false
+
+extrin_calib:
+  extrinsic_T: [-0.012490467, 0.002286914, 0.005729936]    # lidar -> IMU 
+  extrinsic_R: [0.999997592, -0.001528369, 0.001574992,
+                 0.001566441, 0.999699539, -0.024461779,
+                -0.001537133, 0.024464187, 0.999699525]
+  Rcl: [1, 0, 0, 0, 1, 0, 0, 0, 1]        # l515 publish cloud in color_optical frame
+  Pcl: [0, 0, 0]                          
+
+time_offset:
+  imu_time_offset: 0.0
+  img_time_offset: 0.0                    # enable_sync=true in l515 driver launch
+  exposure_time_init: 0.0
+
+preprocess:
+  point_filter_num: 6                     # 640x480 = 307k pts every 15Hz from l515
+  filter_size_surf: 0.05
+  lidar_type: 4                           # type for L515 
+  scan_line: 1
+  blind: 0.27                             # min dist from the sensor, below which sensor is blind
+
+vio:
+  max_iterations: 5
+  outlier_threshold: 300                  # 1000
+  img_point_cov: 100                       # covariance of image points (higher = less trust in camera's solution), default for l515=100
+  patch_size: 8                           # size length of image patch for feature tracking
+  patch_pyrimid_level: 4                  # img pyramid level for coarse to fine alignment. 4 tollerates larger motion between frames
+  normal_en: true
+  raycast_en: false
+  inverse_composition_en: false           # true= precompute the jacobian from the reference patch gradient (bad when fast motion or exposure change)
+  exposure_estimate_en: false             # if this is switched on, turn off inverse_comosition_en
+  inv_expo_cov: 0.1
+
+imu:
+  imu_en: true
+  imu_int_frame: 30
+  acc_cov: 0.1                            # L515 IMU is low-grade
+  gyr_cov: 0.1
+  b_acc_cov: 0.0001
+  b_gyr_cov: 0.0001
+
+lio:
+  max_iterations: 5
+  dept_err: 0.02
+  beam_err: 0.05
+  min_eigen_value: 0.0025
+  voxel_size: 0.2                         # 0.5 (avia default) too coarse for 9 m range (L515)
+  max_layer: 2
+  max_points_num: 100  #50
+  layer_init_num: [10, 10, 10, 10, 10]    #[5, 5, 5, 5, 5]
+
+local_map:
+  map_sliding_en: false
+  half_map_size: 100                      # half edge of retained map box
+  sliding_thresh: 8                       # how far the sensor moves before the window slides
+
+uav:
+  imu_rate_odom: false
+  gravity_align_en: true
+
+publish:
+  dense_map_en: true
+  pub_effect_point_en: false
+  pub_plane_en: true                      # for verification, turn off during actual run
+  pub_scan_num: 1
+  blind_rgb_points: 0.0
+
+evo:
+  seq_name: "l515"
+  pose_output_en: false
+
+pcd_save:
+  pcd_save_en: true
+  type: 0
+  colmap_output_en: false
+  filter_size_pcd: 0.15
+  interval: 300
+
+image_save:
+  img_save_en: false
+  interval: 1
