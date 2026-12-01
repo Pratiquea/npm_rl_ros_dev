@@ -1,0 +1,11 @@
+
+<launch>
+  <arg name="calib_file" default="$(find l515_mocap_calib)/config/l515_mocap_calib.yaml"/>
+  <arg name="key"        default=""/>
+  <arg name="reparent_calib_file" default=""/>
+  <node pkg="l515_mocap_calib" type="camera_extrinsic_node.py" name="l515_camera_extrinsic" output="screen">
+    <param name="calib_file" value="$(arg calib_file)"/>
+    <param name="key"        value="$(arg key)"/>
+    <param name="reparent_calib_file" value="$(arg reparent_calib_file)"/>
+  </node>
+</launch>

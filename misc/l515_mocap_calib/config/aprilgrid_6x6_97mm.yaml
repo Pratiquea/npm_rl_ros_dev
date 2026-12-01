@@ -1,0 +1,6 @@
+# tagSize is the measured outer black-border edge of one printed tag;
+target_type: 'aprilgrid' #gridtype
+tagCols: 6               #number of apriltags
+tagRows: 6               #number of apriltags
+tagSize: 0.097           #size of apriltag, edge to edge [m]
+tagSpacing: 0.309          #ratio of space between tags to tagSize

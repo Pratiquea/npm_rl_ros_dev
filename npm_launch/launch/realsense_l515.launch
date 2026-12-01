@@ -52,6 +52,7 @@
   <arg name="publish_odom_tf"           default="true"/>
   <arg name="allow_no_texture_points"   default="false"/>
   <arg name="enable_confidence"         default="true"/>
+  <arg name="color_rect"                default="true"/>
 
   <!-- Point-cloud downsampling for FAST-LIO (not needed for FAST-LIVO2). -->
   <arg name="enable_voxel"              default="false"/>
@@ -62,7 +63,7 @@
   <arg name="voxel_output"              default="depth/color/points_ds"/>
 
   <!-- Undistort the color image -->
-  <node pkg="image_proc" type="image_proc" name="color_rect" ns="/l515/color" output="screen"/>
+  <node if="$(arg color_rect)" pkg="image_proc" type="image_proc" name="color_rect" ns="/l515/color" output="screen"/>
 
   <group ns="$(arg camera)">
 

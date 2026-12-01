@@ -1,0 +1,169 @@
+
+<launch>
+  <arg name="camera"          default="l515"/>
+
+  <arg name="rgb_image"       default="color/image_raw"/>
+
+  <arg name="depth_image"     default="aligned_depth_to_color/image_raw"/>
+  <arg name="camera_info"     default="color/camera_info"/>
+  <arg name="external_rgbd_topic" default=""/>
+  <arg name="detection_rate"  default="1"/>
+  <arg name="gen_cloud"       default="true"/>
+  <arg name="odom_source"     default="visual"/>   <!-- visual | spot -->
+  <arg name="spot_odom_frame" default="odom"/>     <!-- odom (legged) | vision (Spot VIO) -->
+  <arg name="spot_body_frame" default="body"/>
+  <arg name="body_to_camera"  default=""/>         <!-- "x y z yaw pitch roll", body -> l515_link -->
+  <arg name="map_frame_id"    default="map"/>
+
+  <!-- Trust in TF odometry (odom_source:=spot). 0.0005 suits Spot legged odom ;
+       mocap odometry works with ~1e-6. -->
+  <arg name="odom_tf_linear_variance"  default="0.0005"/>
+  <arg name="odom_tf_angular_variance" default="0.0005"/>
+
+  <arg name="neighbor_link_refining" default="true"/>
+  <arg name="proximity_by_space"     default="true"/>
+  <arg name="kp_max_features"        default="500"/>
+
+  <arg name="database_path"   default="~/.ros/rtabmap_l515.db"/>
+  <arg name="args"            default=""/>         <!-- "-d" deletes the database on start -->
+  <arg name="localization"    default="false"/>
+  <arg name="rtabmap_viz"     default="true"/>
+  <arg name="rviz"            default="false"/>
+  <arg name="rviz_cfg"        default="$(find rtabmap_launch)/launch/config/rgbd.rviz"/>
+  <arg name="use_sim_time"    default="false"/>    <!-- true when fed from a bag -->
+  
+  <arg name="wait_for_transform" default="0.2"/>
+
+  <arg name="decimation"      default="2"/>
+
+  <arg name="approx_sync"              default="false"/>
+  <arg name="approx_sync_max_interval" default="0.02"/>  <!-- s, half a 30 Hz frame period; used only when approx_sync:=true -->
+
+  <arg name="min_depth"       default="0.25"/>
+  <arg name="max_depth"       default="10.0"/>
+  <arg name="cell_size"       default="0.05"/>
+
+  <arg name="is_visual" value="$(eval odom_source == 'visual')"/>
+  <arg name="is_spot"   value="$(eval odom_source == 'spot')"/>
+
+  <!-- Base frame / odometry params per mode -->
+  <arg     if="$(arg is_spot)" name="frame_id"      value="$(arg spot_body_frame)"/>
+  <arg unless="$(arg is_spot)" name="frame_id"      value="$(arg camera)_link"/>
+  <arg     if="$(arg is_spot)" name="odom_frame_id" value="$(arg spot_odom_frame)"/>
+  <arg unless="$(arg is_spot)" name="odom_frame_id" value=""/>
+
+  <node if="$(eval odom_source == 'spot' and body_to_camera != '')"
+        pkg="tf2_ros" type="static_transform_publisher" name="body_to_$(arg camera)"
+        args="$(arg body_to_camera) $(arg spot_body_frame) $(arg camera)_link"/>
+
+  <!--
+    Memory / graph
+      RGBD/LinearUpdate, AngularUpdate  add a node every 2 cm / ~2 deg
+      RGBD/OptimizeMaxError             reject loop closures that stretch the graph > 3 sigma
+      RGBD/ProximityBySpace             local loop closures against nearby nodes (helps the small FOV)
+      RGBD/NeighborLinkRefining         ICP-refine every odometry link with the L515 cloud
+      Mem/STMSize                       short-term memory nodes excluded from loop closure
+    Registration
+      Reg/Strategy 2                    visual estimate, then ICP refinement (L515 depth is good)
+      Icp/*                             point-to-plane, 5 cm voxels, matches gen_cloud below
+      Icp/CorrespondenceRatio 0.2       the 70x55 deg FOV gives little overlap; default 0.1 lets
+                                        degenerate wall-only matches through, 0.2 is stricter
+    Visual
+      Vis/MinInliers 12 #20                 default 20; raise to 30 if you see bad loop closures
+    Grid
+      Grid/Sensor 1                     build the occupancy grid from depth, not the scan cloud
+      Grid/3D                           3D OctoMap (occupied cells only: RayTracing is off, so no free-space carving)
+    Optimizer
+      Optimizer/Strategy 2              GTSAM (ros-noetic-gtsam); 1 = g2o, 0 = TORO
+  -->
+  <arg name="rtabmap_params" value="
+    --RGBD/LinearUpdate 0.02
+    --RGBD/AngularUpdate 0.02
+    --RGBD/OptimizeMaxError 3.0
+    --RGBD/ProximityBySpace $(arg proximity_by_space)
+    --RGBD/ProximityPathMaxNeighbors 10
+    --RGBD/NeighborLinkRefining $(arg neighbor_link_refining)
+    --Mem/STMSize 30
+    --Rtabmap/DetectionRate $(arg detection_rate)
+    --Reg/Strategy 2
+    --Reg/Force3DoF false
+    --Icp/VoxelSize $(arg cell_size)
+    --Icp/MaxCorrespondenceDistance 0.1
+    --Icp/PointToPlane true
+    --Icp/PointToPlaneK 20
+    --Icp/Iterations 30
+    --Icp/Epsilon 0.001
+    --Icp/CorrespondenceRatio 0.2
+    --Vis/MinDepth $(arg min_depth)
+    --Vis/MaxDepth $(arg max_depth)
+    --Vis/MinInliers 12
+    --Vis/MaxFeatures 1000
+    --Kp/MaxFeatures $(arg kp_max_features)
+    --Kp/MaxDepth $(arg max_depth)
+    --Grid/RangeMax 10
+    --Grid/Sensor 1
+    --Grid/3D true
+    --Grid/RayTracing false
+    --Grid/CellSize $(arg cell_size)
+    --Grid/RangeMin $(arg min_depth)
+    --Grid/DepthDecimation 4
+    --Optimizer/Strategy 2
+    --Optimizer/GravitySigma 0.0
+    --Optimizer/Robust true
+    "/>
+
+  <!--
+    Visual odometry (odom_source:=visual only)
+      Odom/Strategy 0          frame-to-map: most accurate for slow handheld motion
+      Reg/Strategy 0           visual-only odometry; ICP refinement is left to the graph
+      Odom/ResetCountdown 1    auto-restart after tracking loss; rtabmap starts a new
+                               session and merges it back on the next loop closure
+      OdomF2M/MaxSize 1500     local feature map size
+  -->
+  <arg name="odom_params" value="
+    --Odom/Strategy 0
+    --Reg/Strategy 0
+    --Odom/ResetCountdown 1
+    --OdomF2M/MaxSize 1500
+    --Vis/MinDepth $(arg min_depth)
+    --Vis/MaxDepth $(arg max_depth)
+    --Vis/MinInliers 15
+    --Vis/FeatureType 8
+    "/>
+
+  <include file="$(find rtabmap_launch)/launch/rtabmap.launch">
+    <arg name="database_path"            value="$(arg database_path)"/>
+    <arg name="args"                     value="$(arg args) $(arg rtabmap_params)"/>
+    <arg name="odom_args"                value="$(arg odom_params)"/>
+    <arg name="localization"             value="$(arg localization)"/>
+    <arg name="rtabmap_viz"              value="$(arg rtabmap_viz)"/>
+    <arg name="rviz"                     value="$(arg rviz)"/>
+    <arg name="rviz_cfg"                 value="$(arg rviz_cfg)"/>
+    <arg name="use_sim_time"             value="$(arg use_sim_time)"/>
+
+    <arg name="frame_id"                 value="$(arg frame_id)"/>
+    <arg name="map_frame_id"             value="$(arg map_frame_id)"/>
+    <arg name="odom_frame_id"            value="$(arg odom_frame_id)"/>
+    <arg name="vo_frame_id"              value="rtab_odom"/>
+    <arg name="visual_odometry"          value="$(arg is_visual)"/>
+    <arg name="odom_tf_linear_variance"  value="$(arg odom_tf_linear_variance)"/>
+    <arg name="odom_tf_angular_variance" value="$(arg odom_tf_angular_variance)"/>
+    <arg name="wait_for_transform"       value="$(arg wait_for_transform)"/>
+
+    <!-- realsense-ros publishes color and aligned depth from one synced frameset -->
+    <arg name="rgbd_sync"                value="$(eval external_rgbd_topic == '')"/>
+    <arg name="subscribe_rgbd"           value="true"/>
+    <arg name="rgbd_topic"               value="$(eval external_rgbd_topic if external_rgbd_topic != '' else 'rgbd_image')"/>
+    <arg name="approx_rgbd_sync"         value="$(arg approx_sync)"/>
+    <arg name="approx_sync_max_interval" value="$(eval approx_sync_max_interval if approx_sync else 0)"/>
+    <arg name="rgbd_decimation"          value="$(arg decimation)"/>
+    <arg name="rgb_topic"                value="/$(arg camera)/$(arg rgb_image)"/>
+    <arg name="depth_topic"              value="/$(arg camera)/$(arg depth_image)"/>
+    <arg name="camera_info_topic"        value="/$(arg camera)/$(arg camera_info)"/>
+
+    <!-- Voxelised cloud from depth: feeds ICP (Reg/Strategy 2, NeighborLinkRefining) -->
+    <arg name="gen_cloud"                value="$(arg gen_cloud)"/>
+    <arg name="gen_cloud_decimation"     value="4"/>
+    <arg name="gen_cloud_voxel"          value="$(arg cell_size)"/>
+  </include>
+</launch>

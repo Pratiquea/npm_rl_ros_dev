@@ -1,0 +1,73 @@
+<launch>
+  <arg name="camera"        default="l515"/>
+  <arg name="out_ns"        default="/$(arg camera)/mapping"/>
+  <arg name="manager"       default="/$(arg camera)/realsense2_camera_manager"/>
+  <arg name="start_manager" default="false"/>
+  <arg name="rgb_in"        default="/$(arg camera)/color/image_raw"/>
+  <arg name="depth_in"      default="/$(arg camera)/aligned_depth_to_color/image_raw"/>
+  <arg name="info_in"       default="/$(arg camera)/color/camera_info"/>
+  <arg name="throttle"      default="legacy"/>
+  <arg name="rate"          default="5.0"/>
+  <arg name="decimation"    default="2"/>
+  <arg name="rectify"       default="true"/>
+  <arg name="queue_size"    default="10"/>
+
+  <arg name="legacy" value="$(eval throttle == 'legacy')"/>
+  <arg name="rect"   value="$(eval rectify and throttle == 'legacy')"/>
+
+  <group ns="$(arg out_ns)">
+    <node if="$(arg start_manager)" pkg="nodelet" type="nodelet" name="mapping_manager" args="manager" output="screen">
+      <param name="num_worker_threads" value="4"/>
+    </node>
+
+    <group if="$(arg legacy)">
+      <node pkg="nodelet" type="nodelet" name="data_throttle" output="screen"
+            args="load rtabmap_legacy/data_throttle $(arg manager)">
+        <remap from="rgb/image_in"        to="$(arg rgb_in)"/>
+        <remap from="depth/image_in"      to="$(arg depth_in)"/>
+        <remap from="rgb/camera_info_in"  to="$(arg info_in)"/>
+        <remap from="rgb/image_out"       to="color/image"/>
+        <remap from="depth/image_out"     to="depth/image"/>
+        <remap from="rgb/camera_info_out" to="color/camera_info"/>
+        <param name="rate"        type="double" value="$(arg rate)"/>
+        <param name="decimation"  type="int"    value="$(arg decimation)"/>
+        <param name="approx_sync" type="bool"   value="false"/>
+        <param name="queue_size"  type="int"    value="$(arg queue_size)"/>
+      </node>
+
+      <group if="$(arg rect)">
+        <node pkg="topic_tools" type="relay" name="depth_info_relay"
+              args="color/camera_info depth/camera_info"/>
+
+        <node pkg="nodelet" type="nodelet" name="rectify_color" output="screen"
+              args="load image_proc/rectify $(arg manager)">
+          <remap from="image_mono" to="color/image"/>
+          <remap from="image_rect" to="color/image_rect"/>
+          <param name="interpolation" type="int" value="1"/>
+        </node>
+
+        <node pkg="nodelet" type="nodelet" name="rectify_depth" output="screen"
+              args="load image_proc/rectify $(arg manager)">
+          <remap from="image_mono" to="depth/image"/>
+          <remap from="image_rect" to="depth/image_rect"/>
+          <param name="interpolation" type="int" value="0"/>
+        </node>
+      </group>
+    </group>
+
+    <node pkg="nodelet" type="nodelet" name="rgbd_sync" output="screen"
+          args="load rtabmap_sync/rgbd_sync $(arg manager)">
+      <remap     if="$(arg rect)"   from="rgb/image"       to="color/image_rect"/>
+      <remap     if="$(arg rect)"   from="depth/image"     to="depth/image_rect"/>
+      <remap     if="$(eval legacy and not rect)" from="rgb/image"   to="color/image"/>
+      <remap     if="$(eval legacy and not rect)" from="depth/image" to="depth/image"/>
+      <remap     if="$(arg legacy)" from="rgb/camera_info" to="color/camera_info"/>
+      <remap unless="$(arg legacy)" from="rgb/image"       to="$(arg rgb_in)"/>
+      <remap unless="$(arg legacy)" from="depth/image"     to="$(arg depth_in)"/>
+      <remap unless="$(arg legacy)" from="rgb/camera_info" to="$(arg info_in)"/>
+      <param name="approx_sync"     type="bool" value="false"/>
+      <param name="sync_queue_size" type="int"  value="$(arg queue_size)"/>
+      <param name="decimation"      type="int"  value="$(eval 1 if legacy else decimation)"/>
+    </node>
+  </group>
+</launch>

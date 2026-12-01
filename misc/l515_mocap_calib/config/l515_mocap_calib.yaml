@@ -1,0 +1,94 @@
+# Initial calib results (provisional),solved with tagSize 0.096;
+calibrated: true
+gate_failures: [reprojection rms 1.164 > 0.500 px, pose residual 0.224 deg / 0.0072
+    m > 0.300 / 0.0050]
+camera_extrinsic:
+  parent_frame: spot_body_mocap
+  child_frame: l515_color_optical_frame
+  translation: [0.5321867111061163, 0.021317246773828496, 0.012928823543943454]
+  rotation_wxyz: [0.4632590785290163, -0.5446348688741028, 0.5584103905166619, -0.42064441221768833]
+camera_link_extrinsic:
+  parent_frame: spot_body_mocap
+  child_frame: l515_link
+  translation: [0.5237587997313273, 0.02179535423289067, 0.00047441047340655157]
+  rotation_wxyz: [0.9920697264489468, 0.027333125577978484, 0.12168211480918349, 0.015621172978207469]
+grid_pose:
+  parent_frame: mocap_world
+  child_frame: aprilgrid
+  translation: [2.2870194715054604, -0.093016633850791, 1.040178963608126]
+  rotation_wxyz: [0.006672851805011385, 0.23195026042006237, 0.016628041473478655,
+    -0.9725626241927097]
+time_offset: {td_ms: -6.41, convention: td = t_cam - t_mocap; mocap(t_img - td) pairs
+    with image t_img, source: xcorr+reproj, xcorr_ms: -8.55, ncc: 0.973, reproj_ms: -6.41}
+residual:
+  reprojection: {rms_px: 1.1643, median_px: 0.8908, p95_px: 2.0146, n: 203140}
+  rot_deg: 0.2235
+  trans_m: 0.00723
+  axxb_disagreement_deg: 0.2616
+  axxb_disagreement_m: 0.01048
+  linear_vs_refined_deg: 0.3111
+validation:
+  folds: 5
+  heldout: {rms_px: 1.1749, median_px: 0.9016, p95_px: 2.027, n: 203140}
+  X_spread_deg_max: 0.025
+  X_spread_m_max: 0.00079
+excitation: {n: 143, l2r: 0.59, l3r: 0.328, spread_deg: 90.0, sample_frac: 1.0, ready: true}
+num_stations: 300
+num_frames: 1500
+camera:
+  K:
+  - [914.3022, 0.0, 649.1021]
+  - [0.0, 914.3327, 359.9642]
+  - [0.0, 0.0, 1.0]
+  D: [0.0, 0.0, 0.0, 0.0, 0.0]
+  mode: rect
+  width: 1280
+  height: 720
+target: {target_type: aprilgrid, tagRows: 6, tagCols: 6, tagSize: 0.09603, tagSpacing: 0.309}
+target_file: /home/rwl-4090/npm_rl_ws/src/npm_rl_ros/misc/l515_mocap_calib/config/aprilgrid_6x6_97mm.yaml
+source:
+  bag: [/media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-13-33_0.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-13-47_1.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-13-54_2.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-14-01_3.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-14-08_4.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-14-16_5.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-14-23_6.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-14-30_7.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-14-37_8.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-14-45_9.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-14-52_10.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-15-01_11.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-15-08_12.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-15-15_13.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-15-22_14.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-15-29_15.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-15-36_16.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-15-43_17.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-15-51_18.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-15-58_19.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-16-05_20.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-16-13_21.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-16-20_22.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-16-28_23.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-16-35_24.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-16-43_25.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-16-50_26.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-16-57_27.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-17-04_28.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-17-11_29.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-17-19_30.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-17-26_31.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-17-34_32.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-17-41_33.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-17-48_34.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-17-55_35.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-18-02_36.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-18-10_37.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-18-17_38.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-18-25_39.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-18-31_40.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-18-39_41.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-18-46_42.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-18-54_43.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-19-03_44.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-19-10_45.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-19-17_46.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-19-24_47.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-19-31_48.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-19-39_49.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-19-46_50.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-19-54_51.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-20-01_52.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-20-08_53.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-20-16_54.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-20-24_55.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-20-31_56.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-20-38_57.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-20-45_58.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-20-53_59.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-21-01_60.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-21-08_61.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-21-15_62.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-21-24_63.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-21-30_64.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-21-37_65.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-21-44_66.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-21-51_67.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-21-58_68.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-22-06_69.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-22-15_70.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-22-21_71.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-22-27_72.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-22-35_73.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-22-42_74.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-22-49_75.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-22-57_76.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-23-05_77.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-23-12_78.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-23-19_79.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-23-26_80.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-23-33_81.bag, /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-23-40_82.bag,
+    /media/ssd/rosbags/npm/l515_hand_eye_calib/npm_2026-11-13-15-23-48_83.bag]
+  image_topic: /l515/color/image_rect_color
+  mocap_topic: /mocap_node/spot_body/pose

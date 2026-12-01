@@ -1,0 +1,184 @@
+<launch>
+  <arg name="bag"           default=""/>
+  <arg name="rate"          default="1.0"/>
+  <arg name="start"         default="0.0"/>
+  <arg name="duration"      default="0.0"/>
+  <arg name="delay"         default="3.0"/>
+  <arg name="is_bag"        value="$(eval bag.strip() != '')"/>
+
+  <arg name="camera"        default="l515"/>
+  <arg name="color_width"   default="1280"/>
+  <arg name="color_height"  default="720"/>
+  <arg name="decimation"    default="$(eval 2 if int(color_width) >= 1280 else 1)"/>
+  <arg name="map_rate"      default="5.0"/>
+  <arg name="throttle"      default="legacy"/>
+  <arg name="rectify"       default="true"/>
+  <arg name="rect"          value="$(eval rectify and throttle == 'legacy')"/>
+  <arg name="pipeline_ns"   value="/$(arg camera)/mapping"/>
+  <arg name="manager"       value="$(eval pipeline_ns + '/mapping_manager' if is_bag else '/' + camera + '/realsense2_camera_manager')"/>
+
+  <arg name="world_frame"   default="world"/>
+  <arg name="mocap_body"    default="spot_body_mocap"/>
+  <arg name="map_frame_id"  default="rtabmap_map"/>
+  <arg name="calib_file"    default="$(find l515_mocap_calib)/config/l515_mocap_calib.yaml"/>
+  <arg name="spot_calib_file" default="$(find spot_calib)/config/spot_mocap_calib.yaml"/>
+
+  <arg name="trust_mocap"   default="true"/>
+  <arg name="time_offset"   default="false"/>
+  <arg name="odom_variance" value="$(eval 1e-6 if trust_mocap else 0.0005)"/>
+
+  <arg name="database_path" default="$(env HOME)/.ros/rtabmap_l515_live.db"/>
+  <arg name="rviz"          default="false"/>
+  <arg name="rviz_cfg"      default="$(find npm_launch)/rviz/rtabmap_l515.rviz"/>
+
+  <arg name="mocap"         default="false"/>
+  <arg name="spot_driver"   default="$(eval not is_bag)"/>
+  <arg name="spot_hostname" default="10.0.0.3"/>
+  <arg name="spot_bridge"   default="$(arg spot_driver)"/>
+
+  <arg name="path_replay"   default="false"/>
+  <arg name="path_file"     default="$(find npm_launch)/config/paths/l515_drum_calib_mount.yaml"/>
+  <arg name="path_autostart" default="false"/>
+
+  <arg name="session"       default="true"/>
+  <arg name="require_path_done" default="$(arg path_replay)"/>
+  <arg name="export_dir"    default="$(env HOME)/npm_map_exports"/>
+  <arg name="push"          default="false"/>
+  <arg name="push_host"     default=""/>
+  <arg name="push_user"     default=""/>
+  <arg name="push_dir"      default="."/>
+  <arg name="push_key"      default="$(env HOME)/.ssh/npm_map_push"/>
+
+  <group if="$(arg is_bag)">
+    <include file="$(find npm_launch)/launch/includes/l515_bag_play.launch.xml">
+      <arg name="camera"   value="$(arg camera)"/>
+      <arg name="bag"      value="$(arg bag)"/>
+      <arg name="rate"     value="$(arg rate)"/>
+      <arg name="start"    value="$(arg start)"/>
+      <arg name="duration" value="$(arg duration)"/>
+      <arg name="delay"    value="$(arg delay)"/>
+      <arg name="bag_tf"   value="$(eval not time_offset)"/>
+    </include>
+    <node if="$(arg time_offset)" pkg="l515_mocap_calib" type="tf_time_shift_node.py"
+          name="tf_time_shift" output="screen">
+      <param name="in_topic"   value="/tf_bag_unused"/>
+      <param name="out_topic"  value="/tf"/>
+      <param name="calib_file" value="$(arg calib_file)"/>
+      <rosparam param="child_frames" subst_value="true">[$(arg mocap_body)]</rosparam>
+    </node>
+  </group>
+
+  <group unless="$(arg is_bag)">
+    <include file="$(find npm_launch)/launch/realsense_l515.launch">
+      <arg name="camera"            value="$(arg camera)"/>
+      <arg name="color_width"       value="$(arg color_width)"/>
+      <arg name="color_height"      value="$(arg color_height)"/>
+      <arg name="color_fps"         value="30"/>
+      <arg name="depth_fps"         value="30"/>
+      <arg name="enable_sync"       value="true"/>
+      <arg name="align_depth"       value="true"/>
+      <arg name="filters"           value=""/>
+      <arg name="enable_pointcloud" value="false"/>
+      <arg name="enable_gyro"       value="false"/>
+      <arg name="enable_accel"      value="false"/>
+      <arg name="enable_confidence" value="false"/>
+      <arg name="initial_reset"     value="true"/>
+      <arg name="color_rect"        value="false"/>
+    </include>
+
+    <include if="$(arg mocap)" file="$(find npm_launch)/launch/optitrack_bringup.launch">
+      <arg name="mocap_tf_topic" value="$(eval '/tf_mocap_raw' if time_offset else '/tf')"/>
+      <arg name="spot_bridge"    value="false"/>
+    </include>
+    <node if="$(arg time_offset)" pkg="l515_mocap_calib" type="tf_time_shift_node.py"
+          name="tf_time_shift" output="screen">
+      <param name="in_topic"   value="/tf_mocap_raw"/>
+      <param name="out_topic"  value="/tf"/>
+      <param name="calib_file" value="$(arg calib_file)"/>
+      <rosparam param="child_frames" subst_value="true">[$(arg mocap_body)]</rosparam>
+    </node>
+
+    <include if="$(arg spot_driver)" file="$(find spot_driver)/launch/driver.launch">
+      <arg name="hostname" value="$(arg spot_hostname)"/>
+    </include>
+
+    <node if="$(arg spot_bridge)" pkg="npm_launch" type="mocap_spot_bridge_node.py"
+          name="mocap_spot_bridge" output="screen">
+      <param name="calib_file" value="$(arg spot_calib_file)"/>
+      <param name="world_frame" value="$(arg world_frame)"/>
+      <param name="mocap_body_frame" value="$(arg mocap_body)"/>
+      <param name="mode" value="continuous"/>
+    </node>
+
+    <node if="$(arg path_replay)" pkg="npm_launch" type="path_replay_node.py" name="path_replay"
+          output="screen">
+      <param name="path_file"        value="$(arg path_file)"/>
+      <param name="world_frame"      value="$(arg world_frame)"/>
+      <param name="mocap_body_frame" value="$(arg mocap_body)"/>
+      <param name="calib_file"       value="$(arg spot_calib_file)"/>
+      <param name="autostart"        value="$(arg path_autostart)"/>
+    </node>
+  </group>
+
+  <include file="$(find l515_mocap_calib)/launch/camera_extrinsic.launch">
+    <arg name="calib_file" value="$(arg calib_file)"/>
+  </include>
+
+  <include file="$(find npm_launch)/launch/includes/l515_rgbd_throttle.launch.xml">
+    <arg name="camera"        value="$(arg camera)"/>
+    <arg name="out_ns"        value="$(arg pipeline_ns)"/>
+    <arg name="manager"       value="$(arg manager)"/>
+    <arg name="start_manager" value="$(arg is_bag)"/>
+    <arg name="rgb_in"        value="/$(arg camera)/color/image_raw"/>
+    <arg name="depth_in"      value="/$(arg camera)/aligned_depth_to_color/image_raw"/>
+    <arg name="info_in"       value="/$(arg camera)/color/camera_info"/>
+    <arg name="throttle"      value="$(arg throttle)"/>
+    <arg name="rate"          value="$(arg map_rate)"/>
+    <arg name="decimation"    value="$(arg decimation)"/>
+    <arg name="rectify"       value="$(arg rect)"/>
+  </include>
+
+  <include file="$(find npm_launch)/launch/mapping_rtabmap_l515.launch">
+    <arg name="use_sim_time"    value="$(arg is_bag)"/>
+    <arg name="camera"          value="$(arg camera)"/>
+    <arg name="rgb_image"       value="$(eval 'mapping/color/image_rect' if rect else ('mapping/color/image' if throttle == 'legacy' else 'color/image_raw'))"/>
+    <arg name="depth_image"     value="$(eval 'mapping/depth/image_rect' if rect else ('mapping/depth/image' if throttle == 'legacy' else 'aligned_depth_to_color/image_raw'))"/>
+    <arg name="camera_info"     value="$(eval 'mapping/color/camera_info' if throttle == 'legacy' else 'color/camera_info')"/>
+    <arg name="external_rgbd_topic" value="$(arg pipeline_ns)/rgbd_image"/>
+    <arg name="detection_rate"  value="$(eval 0 if throttle == 'legacy' else map_rate)"/>
+    <arg name="gen_cloud"       value="$(eval not trust_mocap)"/>
+    <arg name="odom_source"     value="spot"/>
+    <arg name="spot_odom_frame" value="$(arg world_frame)"/>
+    <arg name="spot_body_frame" value="$(arg mocap_body)"/>
+    <arg name="body_to_camera"  value=""/>
+    <arg name="map_frame_id"    value="$(arg map_frame_id)"/>
+    <arg name="odom_tf_linear_variance"  value="$(arg odom_variance)"/>
+    <arg name="odom_tf_angular_variance" value="$(arg odom_variance)"/>
+    <arg name="neighbor_link_refining"   value="$(eval 'false' if trust_mocap else 'true')"/>
+    <arg name="proximity_by_space"       value="$(eval 'false' if trust_mocap else 'true')"/>
+    <arg name="kp_max_features"          value="$(eval -1 if trust_mocap else 500)"/>
+    <arg name="database_path"   value="$(arg database_path)"/>
+    <arg name="args"            value="-d"/>
+    <arg name="localization"    value="false"/>
+    <arg name="rtabmap_viz"     value="false"/>
+    <arg name="rviz"            value="$(arg rviz)"/>
+    <arg name="rviz_cfg"        value="$(arg rviz_cfg)"/>
+    <arg name="decimation"      value="1"/>
+    <arg name="approx_sync"     value="false"/>
+  </include>
+
+  <node if="$(arg session)" pkg="npm_launch" type="mapping_session_node.py" name="mapping_session"
+        output="screen">
+    <param name="mode"              value="$(eval 'bag' if is_bag else 'live')"/>
+    <param name="world_frame"       value="$(arg world_frame)"/>
+    <param name="mocap_body_frame"  value="$(arg mocap_body)"/>
+    <param name="require_path_done" value="$(arg require_path_done)"/>
+    <param name="database_path"     value="$(arg database_path)"/>
+    <param name="export_dir"        value="$(arg export_dir)"/>
+    <param name="push"              value="$(arg push)"/>
+    <param name="push_host"         value="$(arg push_host)"/>
+    <param name="push_user"         value="$(arg push_user)"/>
+    <param name="push_dir"          value="$(arg push_dir)"/>
+    <param name="push_key"          value="$(arg push_key)"/>
+  </node>
+</launch>

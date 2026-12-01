@@ -1,0 +1,32 @@
+<launch>
+  <arg name="camera"     default="l515"/>
+  <arg name="bag"/>
+  <arg name="rate"       default="1.0"/>
+  <arg name="start"      default="0.0"/>
+  <arg name="duration"   default="0.0"/>
+  <arg name="delay"      default="3.0"/>             <!-- delay to let mapper subscribe first -->
+  <arg name="loop"       default="false"/>
+  <arg name="bag_tf"     default="false"/>
+  <arg name="rectify_depth" default="false"/>
+
+  <arg name="duration_arg" default="$(eval '' if duration == 0.0 else '-u %s' % duration)"/>
+  <arg name="loop_arg"     default="$(eval '-l' if loop else '')"/>
+
+  <param name="use_sim_time" value="true"/>
+
+  <!-- aligned depth: raw color grid -> rectified color grid (16UC1, nearest neighbour) -->
+  <node if="$(arg rectify_depth)"
+        pkg="nodelet" type="nodelet" name="aligned_depth_rectify"
+        args="standalone image_proc/rectify" output="screen" respawn="true">
+    <remap from="image_mono"  to="/$(arg camera)/aligned_depth_to_color/image_raw"/>
+    <remap from="camera_info" to="/$(arg camera)/aligned_depth_to_color/camera_info"/>
+    <remap from="image_rect"  to="/$(arg camera)/aligned_depth_to_color/image_rect"/>
+    <param name="interpolation" type="int" value="0"/>
+  </node>
+
+  <node pkg="rosbag" type="play" name="rosbag_play" required="false" output="screen"
+        args="--clock -d $(arg delay) -r $(arg rate) -s $(arg start)
+              $(arg duration_arg) $(arg loop_arg) $(arg bag)">
+    <remap unless="$(arg bag_tf)" from="/tf" to="/tf_bag_unused"/>
+  </node>
+</launch>
