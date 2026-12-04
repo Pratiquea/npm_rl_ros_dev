@@ -100,6 +100,29 @@ cd $HOME/npm_rl_ws/
 catkin build
 ```
 
+### RGB-D mapping: RTAB-Map + ORB-SLAM3
+
+Submodules under `npm_perception/`: `rtabmap` + `rtabmap_ros` (pinned to `0.21.13-noetic`),
+`orb_slam3_ros` (thien94 catkin wrapper) and `Pangolin` (`v0.8`, ORB-SLAM3 viewer).
+
+```bash
+#---------------------------------------------------------------------
+sudo apt install ros-noetic-move-base-msgs ros-noetic-libg2o ros-noetic-gtsam \
+                 ros-noetic-costmap-2d ros-noetic-grid-map-ros ros-noetic-imu-filter-madgwick \
+                 ros-noetic-hector-trajectory-server
+
+touch $HOME/npm_rl_ws/src/npm_rl_ros/npm_perception/rtabmap_ros/rtabmap_demos/CATKIN_IGNORE
+touch $HOME/npm_rl_ws/src/npm_rl_ros/npm_perception/rtabmap_ros/rtabmap_examples/CATKIN_IGNORE
+
+# unquoted empty CMAKE_CXX_STANDARD breaks an IF() in rtabmap
+sed -i 's|IF((NOT (${CMAKE_CXX_STANDARD} STREQUAL "17"))|IF((NOT ("${CMAKE_CXX_STANDARD}" STREQUAL "17"))|' \
+    $HOME/npm_rl_ws/src/npm_rl_ros/npm_perception/rtabmap/CMakeLists.txt
+
+cd $HOME/npm_rl_ws/
+catkin build pangolin
+catkin build orb_slam3_ros rtabmap_launch
+```
+
 ### Fix for realsense-ros filling up disc (uvcdynctrl udev hook creating huge log files)
 ```bash
 sudo ln -s /dev/null /etc/udev/rules.d/80-uvcdynctrl.rules

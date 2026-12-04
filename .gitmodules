@@ -16,3 +16,16 @@
 [submodule "npm_perception/rpg_vikit"]
 	path = npm_perception/rpg_vikit
 	url = https://github.com/xuankuzcr/rpg_vikit.git
+[submodule "npm_perception/rtabmap"]
+	path = npm_perception/rtabmap
+	url = https://github.com/introlab/rtabmap.git
+[submodule "npm_perception/rtabmap_ros"]
+	path = npm_perception/rtabmap_ros
+	url = https://github.com/introlab/rtabmap_ros.git
+	branch = noetic-devel
+[submodule "npm_perception/orb_slam3_ros"]
+	path = npm_perception/orb_slam3_ros
+	url = https://github.com/thien94/orb_slam3_ros.git
+[submodule "npm_perception/Pangolin"]
+	path = npm_perception/Pangolin
+	url = https://github.com/stevenlovegrove/Pangolin.git

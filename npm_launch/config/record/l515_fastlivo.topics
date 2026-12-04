@@ -1,0 +1,24 @@
+# Minimal set for offline FAST-LIVO2 mapping.
+# Replay with:
+#   roslaunch npm_launch mapping_fastlivo2_l515_bag.launch \
+#       bag:=<bag> rectify:=true
+#
+# Only the JPEG-encodable color stream is compressed here. Never list
+# */compressedDepth on a color topic or */compressed on a 16UC1 depth
+# topic -- rosbag's subscription wakes the lazy image_transport publisher
+# and the wrong codec spams cv_bridge errors.
+
+/l515/color/image_raw
+/l515/color/image_color
+/l515/color/image_rect_color
+/l515/color/image_rect
+/l515/depth/image_rect_raw
+/l515/depth/color/points
+/l515/aligned_depth_to_color/image_raw
+/l515/color/camera_info
+/l515/depth/camera_info
+/l515/accel/imu_info
+/l515/extrinsics/depth_to_color
+/l515/imu
+/tf
+/tf_static

@@ -1,0 +1,22 @@
+# Everything from the L515 that is worth keeping, each stream paired with
+# the codec that accepts its pixel format:
+#   compressed      (JPEG/PNG)  -> rgb8 / bgr8 / mono8
+#   compressedDepth (PNG16)     -> 16UC1 / 32FC1
+# Mismatching these is what produces
+#   "Compression requires single-channel 32bit-floating point or 16bit raw depth"
+#   "[16UC1] is not a color format. but [bgr8] is"
+
+/l515/color/image_raw/compressed
+/l515/color/camera_info
+
+/l515/depth/image_rect_raw/compressedDepth
+/l515/depth/camera_info
+
+/l515/aligned_depth_to_color/image_raw/compressedDepth
+/l515/aligned_depth_to_color/camera_info
+
+/l515/depth/color/points
+/l515/imu
+
+/tf
+/tf_static

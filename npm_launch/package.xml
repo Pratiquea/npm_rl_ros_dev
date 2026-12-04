@@ -70,6 +70,17 @@
   <exec_depend>spot_calib</exec_depend>
   <exec_depend>nodelet</exec_depend>
   <exec_depend>pcl_ros</exec_depend>
+  <exec_depend>rtabmap_launch</exec_depend>
+  <exec_depend>orb_slam3_ros</exec_depend>
+  <exec_depend>rtabmap_legacy</exec_depend>
+  <exec_depend>rtabmap_sync</exec_depend>
+  <exec_depend>image_proc</exec_depend>
+  <exec_depend>topic_tools</exec_depend>
+  <exec_depend>actionlib</exec_depend>
+  <exec_depend>octomap_msgs</exec_depend>
+  <exec_depend>rtabmap_msgs</exec_depend>
+  <exec_depend>spot_msgs</exec_depend>
+  <exec_depend>l515_mocap_calib</exec_depend>
 
 
   <!-- The export tag contains other, unspecified, tags -->

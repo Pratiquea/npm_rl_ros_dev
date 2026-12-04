@@ -1,0 +1,64 @@
+<launch>
+  <arg name="bag"/>
+  <arg name="rate"            default="1.0"/>
+  <arg name="start"           default="0.0"/>
+  <arg name="duration"        default="0.0"/>
+  <arg name="delay"           default="1.0"/>
+  <arg name="loop"            default="false"/>
+
+  <arg name="camera"          default="l515"/>
+  <!-- Camera streams in the bag, relative to the camera namespace. These bags
+       (config/record/l515_fastlivo.topics) carry color/image_rect_color, NOT
+       color/image_raw; subscribing to the missing image_raw is what makes rgbd_sync sit at
+       "Did not receive data since 5 seconds".
+       The aligned depth is left on its native grid. Rectifying it to match the rectified
+       color is geometrically tidier but measurably worse here; see rectify_depth in
+       includes/l515_bag_play.launch.xml for the numbers. -->
+  <arg name="rgb_image"       default="color/image_rect_color"/>
+  <arg name="rectify_depth"   default="true"/>
+  <arg name="depth_image"     default="aligned_depth_to_color/image_raw"/>
+  <arg name="odom_source"     default="visual"/>   <!-- visual | spot -->
+  <arg name="spot_odom_frame" default="odom"/>
+  <arg name="spot_body_frame" default="body"/>
+  <arg name="body_to_camera"  default=""/>
+  <arg name="database_path"   default="~/.ros/rtabmap_l515_bag.db"/>
+  <arg name="args"            default="-d"/>
+  <arg name="localization"    default="false"/>
+  <arg name="rtabmap_viz"     default="false"/>
+  <arg name="rviz"            default="true"/>
+  <arg name="decimation"      default="2"/>
+  <arg name="approx_sync"     default="false"/>
+  <arg name="approx_sync_max_interval" default="0.02"/>
+
+  <include file="$(find npm_launch)/launch/includes/l515_bag_play.launch.xml">
+    <arg name="camera"     value="$(arg camera)"/>
+    <arg name="bag"        value="$(arg bag)"/>
+    <arg name="rate"       value="$(arg rate)"/>
+    <arg name="start"      value="$(arg start)"/>
+    <arg name="duration"   value="$(arg duration)"/>
+    <arg name="delay"      value="$(arg delay)"/>
+    <arg name="loop"       value="$(arg loop)"/>
+    <!-- spot mode reads odom -> body from the bag; visual mode publishes its own odom TF -->
+    <arg name="bag_tf"     value="$(eval odom_source == 'spot')"/>
+    <arg name="rectify_depth" value="$(arg rectify_depth)"/>
+  </include>
+
+  <include file="$(find npm_launch)/launch/mapping_rtabmap_l515.launch">
+    <arg name="use_sim_time"    value="true"/>
+    <arg name="camera"          value="$(arg camera)"/>
+    <arg name="rgb_image"       value="$(arg rgb_image)"/>
+    <arg name="depth_image"     value="$(arg depth_image)"/>
+    <arg name="odom_source"     value="$(arg odom_source)"/>
+    <arg name="spot_odom_frame" value="$(arg spot_odom_frame)"/>
+    <arg name="spot_body_frame" value="$(arg spot_body_frame)"/>
+    <arg name="body_to_camera"  value="$(arg body_to_camera)"/>
+    <arg name="database_path"   value="$(arg database_path)"/>
+    <arg name="args"            value="$(arg args)"/>
+    <arg name="localization"    value="$(arg localization)"/>
+    <arg name="rtabmap_viz"     value="$(arg rtabmap_viz)"/>
+    <arg name="rviz"            value="$(arg rviz)"/>
+    <arg name="decimation"      value="$(arg decimation)"/>
+    <arg name="approx_sync"     value="$(arg approx_sync)"/>
+    <arg name="approx_sync_max_interval" value="$(arg approx_sync_max_interval)"/>
+  </include>
+</launch>

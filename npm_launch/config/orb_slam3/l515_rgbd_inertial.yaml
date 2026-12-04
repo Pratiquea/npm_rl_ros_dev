@@ -1,0 +1,88 @@
+%YAML:1.0
+# ORB-SLAM3 RGB-D-Inertial settings for the Intel RealSense L515.
+# Camera block identical to l515_rgbd.yaml (see the notes there); this file adds the IMU.
+#
+# IMU: /l515/imu, unite_imu_method=linear_interpolation, gyro/accel @400 Hz,
+# frame l515_imu_optical_frame. Requires global_time_enabled on all three sensors
+# (set in realsense_l515.launch), otherwise IMU and image clocks drift apart and
+# ORB-SLAM3's IMU preintegration diverges.
+#
+# The IMU must be excited (rotate + translate on all axes for ~10 s) before the
+# inertial initialisation succeeds. Prefer l515_rgbd.yaml on a walking Spot: leg
+# impacts saturate the BMI085 noise model below.
+
+File.version: "1.0"
+
+Camera.type: "PinHole"
+
+Camera1.fx: 914.3022460937500
+Camera1.fy: 914.3327026367188
+Camera1.cx: 649.1021118164062
+Camera1.cy: 359.9642333984375
+
+Camera1.k1: 0.0
+Camera1.k2: 0.0
+Camera1.p1: 0.0
+Camera1.p2: 0.0
+
+Camera.width: 1280
+Camera.height: 720
+
+Camera.fps: 30
+
+Camera.RGB: 1
+
+Stereo.ThDepth: 100.0
+Stereo.b: 0.05
+
+RGBD.DepthMapFactor: 1000.0
+
+#--------------------------------------------------------------------------------------------
+# IMU Parameters
+#--------------------------------------------------------------------------------------------
+# T_b_c1: color optical frame -> IMU (p_imu = T * p_cam). Same extrinsic as
+# config/fast_livo/l515.yaml (extrinsic_R / extrinsic_T, cloud is in color optical).
+# Verify against the driver's factory calibration with
+#   rosrun tf tf_echo l515_imu_optical_frame l515_color_optical_frame
+IMU.T_b_c1: !!opencv-matrix
+   rows: 4
+   cols: 4
+   dt: f
+   data: [ 0.999997592, -0.001528369,  0.001574992, -0.012490467,
+           0.001566441,  0.999699539, -0.024461779,  0.002286914,
+          -0.001537133,  0.024464187,  0.999699525,  0.005729936,
+           0.0,          0.0,          0.0,          1.0]
+
+IMU.InsertKFsWhenLost: 0
+
+# BMI085 datasheet: gyro 2.4e-4 rad/s/sqrt(Hz), accel 1.6e-3 m/s^2/sqrt(Hz).
+# Inflated ~40x / ~60x for unsynchronised-clock jitter and mount vibration.
+# Replace with Allan-variance values (x5-10) once you have them.
+IMU.NoiseGyro: 1e-2   # rad/s^0.5
+IMU.NoiseAcc: 1e-1    # m/s^1.5
+IMU.GyroWalk: 1e-5    # rad/s^1.5
+IMU.AccWalk: 1e-3     # m/s^2.5
+IMU.Frequency: 400.0
+
+#--------------------------------------------------------------------------------------------
+# ORB Parameters
+#--------------------------------------------------------------------------------------------
+ORBextractor.nFeatures: 1500
+ORBextractor.scaleFactor: 1.2
+ORBextractor.nLevels: 8
+ORBextractor.iniThFAST: 20
+ORBextractor.minThFAST: 7
+
+#--------------------------------------------------------------------------------------------
+# Viewer Parameters
+#--------------------------------------------------------------------------------------------
+Viewer.KeyFrameSize: 0.05
+Viewer.KeyFrameLineWidth: 1.0
+Viewer.GraphLineWidth: 0.9
+Viewer.PointSize: 2.0
+Viewer.CameraSize: 0.08
+Viewer.CameraLineWidth: 3.0
+Viewer.ViewpointX: 0.0
+Viewer.ViewpointY: -0.7
+Viewer.ViewpointZ: -3.5
+Viewer.ViewpointF: 500.0

@@ -1,0 +1,73 @@
+%YAML:1.0
+# ORB-SLAM3 RGB-D settings for the Intel RealSense L515, as launched by
+# npm_launch/launch/realsense_l515.launch (color 1280x720 @30, depth aligned to color).
+#
+# Inputs (see mapping_orbslam3_l515.launch):
+#   rgb   /l515/color/image_raw
+#   depth /l515/aligned_depth_to_color/image_raw   16UC1, mm (realsense-ros fix_depth_scale
+#                                                  rescales the L515's native 0.25 mm units)
+#
+# Intrinsics are the factory color K at 1280x720 (same values as
+# config/fast_livo/camera_l515.yaml). Re-check after any resolution change:
+#   rostopic echo -n1 /l515/color/camera_info
+#
+# Distortion is left at zero on purpose: librealsense reports the L515 RGB model as
+# Inverse Brown-Conrady, which is NOT OpenCV plumb_bob, so copying camera_info D here
+# would be wrong. The aligned depth lives on the raw (distorted) color pixel grid,
+# so the raw image + K-only is the pixel-consistent pairing.
+
+File.version: "1.0"
+
+Camera.type: "PinHole"
+
+Camera1.fx: 914.3022460937500
+Camera1.fy: 914.3327026367188
+Camera1.cx: 649.1021118164062
+Camera1.cy: 359.9642333984375
+
+Camera1.k1: 0.0
+Camera1.k2: 0.0
+Camera1.p1: 0.0
+Camera1.p2: 0.0
+
+Camera.width: 1280
+Camera.height: 720
+
+Camera.fps: 30
+
+# realsense-ros publishes color as rgb8
+Camera.RGB: 1
+
+# Close-point threshold = Stereo.b * Stereo.ThDepth [m]. Points nearer than this are
+# initialised straight from depth; farther ones need triangulation. The L515 is
+# accurate to ~6 m indoors (Vis/MaxDepth in the RTAB-Map launch uses the same cap).
+Stereo.ThDepth: 100.0
+Stereo.b: 0.05
+
+# 16UC1 in mm
+RGBD.DepthMapFactor: 1000.0
+
+#--------------------------------------------------------------------------------------------
+# ORB Parameters
+#--------------------------------------------------------------------------------------------
+# 720p: more features than the 640x480 D435i default (1250)
+ORBextractor.nFeatures: 1500
+ORBextractor.scaleFactor: 1.2
+ORBextractor.nLevels: 8
+# Lower these if tracking is lost on low-texture walls
+ORBextractor.iniThFAST: 20
+ORBextractor.minThFAST: 7
+
+#--------------------------------------------------------------------------------------------
+# Viewer Parameters
+#--------------------------------------------------------------------------------------------
+Viewer.KeyFrameSize: 0.05
+Viewer.KeyFrameLineWidth: 1.0
+Viewer.GraphLineWidth: 0.9
+Viewer.PointSize: 2.0
+Viewer.CameraSize: 0.08
+Viewer.CameraLineWidth: 3.0
+Viewer.ViewpointX: 0.0
+Viewer.ViewpointY: -0.7
+Viewer.ViewpointZ: -3.5
+Viewer.ViewpointF: 500.0

@@ -39,6 +39,11 @@
   <arg name="path_replay"   default="false"/>
   <arg name="path_file"     default="$(find npm_launch)/config/paths/l515_drum_calib_mount.yaml"/>
   <arg name="path_autostart" default="false"/>
+  <arg name="path_mode"      default="orbit"/>
+  <arg name="orbit_standoff" default="0.45"/>
+  <arg name="orbit_sweep_deg" default="380"/>
+  <arg name="orbit_direction" default="ccw"/>
+  <arg name="orbit_speed"    default="0.2"/>
 
   <arg name="session"       default="true"/>
   <arg name="require_path_done" default="$(arg path_replay)"/>
@@ -48,6 +53,22 @@
   <arg name="push_user"     default=""/>
   <arg name="push_dir"      default="."/>
   <arg name="push_key"      default="$(env HOME)/.ssh/npm_map_push"/>
+  <!-- AUTO_SEGMENT (wiki/15): segment, close and activate the orbited object on this PC.
+       Needs world -> object_frame on /tf while mapping (PC: optitrack_bringup object:=drum);
+       without it the orbit centre seeds the crop. -->
+  <arg name="auto_segment"   default="false"/>
+  <arg name="object_name"    default="drum"/>
+  <arg name="object_profile" default="$(find npm_launch)/config/objects/$(arg object_name).yaml"/>
+  <arg name="object_frame"   default="object_link"/>
+  <!-- Hybrid model (wiki/14): build in the scan frame, then associate to the rigid body
+       using its CAD link calib. object_assoc:=false = legacy (model in object_link). -->
+  <arg name="object_assoc"      default="true"/>
+  <arg name="object_body_frame" default="$(arg object_name)"/>
+  <arg name="object_calib"      default="$(find npm_calib)/config/$(arg object_name)_calib.yaml"/>
+  <arg name="close_shape"    default="general"/>   <!-- general | cylinder (upright only) -->
+  <arg name="models_dir"     default="$(env HOME)/npm_object_models"/>
+  <arg name="activate_model" default="true"/>
+  <arg name="normalize_python" default=""/>        <!-- python >= 3.10 + open3d; "" = ingest default -->
 
   <group if="$(arg is_bag)">
     <include file="$(find npm_launch)/launch/includes/l515_bag_play.launch.xml">
@@ -89,6 +110,7 @@
     <include if="$(arg mocap)" file="$(find npm_launch)/launch/optitrack_bringup.launch">
       <arg name="mocap_tf_topic" value="$(eval '/tf_mocap_raw' if time_offset else '/tf')"/>
       <arg name="spot_bridge"    value="false"/>
+      <arg name="object"         value="$(arg object_name)"/>
     </include>
     <node if="$(arg time_offset)" pkg="l515_mocap_calib" type="tf_time_shift_node.py"
           name="tf_time_shift" output="screen">
@@ -117,6 +139,15 @@
       <param name="mocap_body_frame" value="$(arg mocap_body)"/>
       <param name="calib_file"       value="$(arg spot_calib_file)"/>
       <param name="autostart"        value="$(arg path_autostart)"/>
+      <param name="mode"             value="$(arg path_mode)"/>
+      <param name="object_frame"     value="$(arg object_frame)"/>
+      <param name="object_body_frame" value="$(arg object_body_frame)"/>
+      <param name="object_profile"   value="$(arg object_profile)"/>
+      <param name="sensor_frame"     value="$(arg camera)_color_optical_frame"/>
+      <param name="standoff"         value="$(arg orbit_standoff)"/>
+      <param name="sweep_deg"        value="$(arg orbit_sweep_deg)"/>
+      <param name="direction"        value="$(arg orbit_direction)"/>
+      <param name="orbit_speed"      value="$(arg orbit_speed)"/>
     </node>
   </group>
 
@@ -180,5 +211,15 @@
     <param name="push_user"         value="$(arg push_user)"/>
     <param name="push_dir"          value="$(arg push_dir)"/>
     <param name="push_key"          value="$(arg push_key)"/>
+    <param name="auto_segment"      value="$(arg auto_segment)"/>
+    <param name="object_name"       value="$(arg object_name)"/>
+    <param name="object_profile"    value="$(arg object_profile)"/>
+    <param name="object_frame"      value="$(arg object_frame)"/>
+    <param name="object_body_frame" value="$(arg object_body_frame)"/>
+    <param name="object_calib"      value="$(eval arg('object_calib') if arg('object_assoc') else '')"/>
+    <param name="close_shape"       value="$(arg close_shape)"/>
+    <param name="models_dir"        value="$(arg models_dir)"/>
+    <param name="activate_model"    value="$(arg activate_model)"/>
+    <param name="normalize_python"  value="$(arg normalize_python)"/>
   </node>
 </launch>

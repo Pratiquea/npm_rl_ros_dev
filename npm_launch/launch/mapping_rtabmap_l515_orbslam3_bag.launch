@@ -1,0 +1,153 @@
+<!--
+  RTAB-Map RGB-D mapping from an L515 bag, with ORB-SLAM3 (RGB-D) as odometry.
+  Same bags / topics as mapping_rtabmap_l515_mocap_bag.launch, so the two maps can be
+  compared directly (mocap = reference, this = vision-only).
+
+    roslaunch npm_launch mapping_rtabmap_l515_orbslam3_bag.launch
+    roslaunch npm_launch mapping_rtabmap_l515_orbslam3_bag.launch bag:="$(ls /path/*.bag | tr '\n' ' ')"
+
+  TF tree:
+    rtabmap_map -> orb_odom -> l515_link -> l515_*_optical_frame
+      rtabmap_map -> orb_odom     RTAB-Map (loop-closure / proximity correction)
+      orb_odom -> l515_link       orb_odom_bridge_node, from /orb_slam3/camera_pose
+                                  (orb_odom = l515_link at the first tracked frame)
+      l515_link -> optical frames bag /tf_static (realsense driver)
+    orb_map -> orb_l515_color     ORB-SLAM3's own TF, left as a separate tree (it is in
+                                  optical axes and l515_color_optical_frame already has
+                                  a parent); not used by RTAB-Map.
+
+  Why a bridge node and not ORB's TF directly: see scripts/orb_odom_bridge_node.py.
+  In short: frame re-expression (optical -> l515_link), and step removal when ORB
+  starts a new map after tracking loss.
+
+  orb_loop_closing:=false (default)  ORB runs as pure VO + local BA
+                       (config/orb_slam3/l515_rgbd_odom.yaml, loopClosing: 0); RTAB-Map
+                       owns loop closure. Two loop closers on one trajectory fight:
+                       ORB's correction arrives as an odometry step.
+  orb_loop_closing:=true             stock l515_rgbd.yaml; the bridge re-anchors on the
+                       resulting pose steps, so ORB's correction is discarded anyway.
+
+  bag_tf:=true         also replays the bag's /tf (mocap_world -> spot_body_mocap, Spot
+                       tree). Nothing in it touches l515_* / orb_odom, so it does not
+                       interfere; useful to view mocap next to the ORB trajectory in rviz.
+                       The two trees are not connected (no mocap <-> orb_odom edge).
+-->
+<launch>
+  <arg name="bag_dir"   default="/media/ssd/rosbags/npm/l515_drum_calib_mount"/>
+  <arg name="bag"       default="$(arg bag_dir)/npm_2026-11-18-10-50-19_0.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-50-35_1.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-50-43_2.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-50-51_3.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-51-00_4.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-51-08_5.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-51-16_6.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-51-24_7.bag"/>
+  <!-- ~540 MB/s of bag at 1x; 0.5 also leaves ORB-SLAM3 (full 1280x720) and RTAB-Map
+       CPU headroom. ORB drops frames silently when it falls behind (sync queue). -->
+  <arg name="rate"      default="0.5"/>
+  <arg name="start"     default="0.0"/>
+  <arg name="duration"  default="0.0"/>
+  <!-- ORB node: vocabulary load + a fixed 5 s "waiting after advertising topics". With
+       delay 5 the first ~6 s of bag were lost (measured); frames ORB misses are not
+       mapped by RTAB-Map either (no odometry TF for them). -->
+  <arg name="delay"     default="12.0"/>
+  <arg name="loop"      default="false"/>
+  <arg name="bag_tf"    default="false"/>
+
+  <arg name="camera"        default="l515"/>
+  <!-- Both consumers read the same pair. ORB's settings yaml carries one K and zero
+       distortion; see mapping_orbslam3_l515_bag.launch on the grid pairing. -->
+  <arg name="rgb_image"     default="color/image_rect_color"/>
+  <arg name="depth_image"   default="aligned_depth_to_color/image_raw"/>
+  <arg name="rectify_depth" default="false"/>   <!-- see includes/l515_bag_play.launch.xml -->
+
+  <arg name="odom_frame"    default="orb_odom"/>
+  <arg name="map_frame_id"  default="rtabmap_map"/>
+
+  <!-- ORB-SLAM3 -->
+  <arg name="orb_loop_closing" default="false"/>
+  <arg name="pangolin"         default="false"/>
+  <arg name="orb_rviz"         default="false"/>
+  <arg name="orb_settings"     default="$(eval
+        find('npm_launch') + '/config/orb_slam3/' + ('l515_rgbd.yaml' if orb_loop_closing else 'l515_rgbd_odom.yaml'))"/>
+
+  <!-- Bridge step detection (orb_odom_bridge_node.py) -->
+  <arg name="max_lin_vel"   default="1.5"/>   <!-- m/s; faster pose change = ORB step -->
+  <arg name="max_ang_vel"   default="3.0"/>   <!-- rad/s -->
+
+  <!-- RTAB-Map. ORB RGB-D VO drifts ~1 %, comparable to Spot legged odom, so the same
+       variance and full graph refinement (ICP links, proximity + global loop closure). -->
+  <arg name="odom_variance"      default="0.0005"/>
+  <!-- ORB's TF for a frame exists only after ORB has tracked it; sim time at rate 0.5,
+       so 0.5 s here = 1 s wall clock of ORB latency budget -->
+  <arg name="wait_for_transform" default="0.5"/>
+  <arg name="database_path" default="~/.ros/rtabmap_l515_orbslam3.db"/>
+  <arg name="args"          default="-d"/>
+  <arg name="localization"  default="false"/>
+  <arg name="rtabmap_viz"   default="false"/>
+  <arg name="rviz"          default="true"/>
+  <!-- Fixed Frame = rtabmap_map -->
+  <arg name="rviz_cfg"      default="$(find npm_launch)/rviz/rtabmap_l515.rviz"/>
+  <arg name="decimation"    default="2"/>
+  <arg name="approx_sync"   default="false"/>
+  <arg name="approx_sync_max_interval" default="0.02"/>
+
+  <include file="$(find npm_launch)/launch/includes/l515_bag_play.launch.xml">
+    <arg name="camera"        value="$(arg camera)"/>
+    <arg name="bag"           value="$(arg bag)"/>
+    <arg name="rate"          value="$(arg rate)"/>
+    <arg name="start"         value="$(arg start)"/>
+    <arg name="duration"      value="$(arg duration)"/>
+    <arg name="delay"         value="$(arg delay)"/>
+    <arg name="loop"          value="$(arg loop)"/>
+    <arg name="bag_tf"        value="$(arg bag_tf)"/>
+    <arg name="rectify_depth" value="$(arg rectify_depth)"/>
+  </include>
+
+  <!-- ORB-SLAM3 RGB-D: publishes /orb_slam3/camera_pose (orb_map -> color optical) -->
+  <include file="$(find npm_launch)/launch/mapping_orbslam3_l515.launch">
+    <arg name="camera"        value="$(arg camera)"/>
+    <arg name="rgb_image"     value="$(arg rgb_image)"/>
+    <arg name="depth_image"   value="$(arg depth_image)"/>
+    <arg name="inertial"      value="false"/>
+    <arg name="settings_file" value="$(arg orb_settings)"/>
+    <arg name="pangolin"      value="$(arg pangolin)"/>
+    <arg name="rviz"          value="$(arg orb_rviz)"/>
+  </include>
+
+  <!-- orb_odom -> l515_link -->
+  <node pkg="npm_launch" type="orb_odom_bridge_node.py" name="orb_odom_bridge" output="screen">
+    <param name="pose_topic"   value="/orb_slam3/camera_pose"/>
+    <param name="odom_frame"   value="$(arg odom_frame)"/>
+    <param name="base_frame"   value="$(arg camera)_link"/>
+    <param name="camera_frame" value="$(arg camera)_color_optical_frame"/>
+    <param name="max_lin_vel"  value="$(arg max_lin_vel)"/>
+    <param name="max_ang_vel"  value="$(arg max_ang_vel)"/>
+    <param name="variance"     value="$(arg odom_variance)"/>
+  </node>
+
+  <include file="$(find npm_launch)/launch/mapping_rtabmap_l515.launch">
+    <arg name="use_sim_time"    value="true"/>
+    <arg name="camera"          value="$(arg camera)"/>
+    <arg name="rgb_image"       value="$(arg rgb_image)"/>
+    <arg name="depth_image"     value="$(arg depth_image)"/>
+    <!-- "spot" mode = odometry from TF; here the TF is the ORB bridge -->
+    <arg name="odom_source"     value="spot"/>
+    <arg name="spot_odom_frame" value="$(arg odom_frame)"/>
+    <arg name="spot_body_frame" value="$(arg camera)_link"/>
+    <arg name="body_to_camera"  value=""/>
+    <arg name="map_frame_id"    value="$(arg map_frame_id)"/>
+    <arg name="odom_tf_linear_variance"  value="$(arg odom_variance)"/>
+    <arg name="odom_tf_angular_variance" value="$(arg odom_variance)"/>
+    <arg name="wait_for_transform"       value="$(arg wait_for_transform)"/>
+    <arg name="database_path"   value="$(arg database_path)"/>
+    <arg name="args"            value="$(arg args)"/>
+    <arg name="localization"    value="$(arg localization)"/>
+    <arg name="rtabmap_viz"     value="$(arg rtabmap_viz)"/>
+    <arg name="rviz"            value="$(arg rviz)"/>
+    <arg name="rviz_cfg"        value="$(arg rviz_cfg)"/>
+    <arg name="decimation"      value="$(arg decimation)"/>
+    <arg name="approx_sync"     value="$(arg approx_sync)"/>
+    <arg name="approx_sync_max_interval" value="$(arg approx_sync_max_interval)"/>
+  </include>
+</launch>

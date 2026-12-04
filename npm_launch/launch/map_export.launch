@@ -1,0 +1,61 @@
+<!--
+  Export the RTAB-Map dense cloud to LAZ in the `world` frame and serve it read-only
+  over HTTP for another PC to pull.
+
+    roslaunch npm_launch map_export.launch                       # loopback only
+    roslaunch npm_launch map_export.launch bind:=10.0.0.12       # reachable on the lab net
+    rosservice call /map_laz_export/export                       # take an export now
+
+  The remote then pulls:
+    BASE=http://<host>:8008
+    curl -fsSL -O $BASE/latest.laz
+    curl -fsSL $BASE/latest.laz.sha256 | sha256sum -c -
+    curl -fsSL $BASE/latest.json
+
+  Frame: the cloud is assembled from the ODOMETRY poses (rtabmap-export with opt=3), and
+  mapping_rtabmap_l515_mocap_bag.launch sets odom_frame_id = `world`, so the points are
+  natively in `world` with no post-transform. See the export_map_laz.py docstring for
+  why the optimised graph cannot be rigidly moved into `world` when trust_mocap:=false.
+
+  SECURITY: the HTTP server is unauthenticated and unencrypted. `bind` defaults to
+  127.0.0.1 so nothing is exposed until you pass an interface explicitly, and the
+  served directory must hold nothing but exports.
+-->
+<launch>
+  <!-- Newest *.db in db_dir is exported unless db is set explicitly. -->
+  <arg name="db"          default=""/>
+  <arg name="db_dir"      default="$(env HOME)/.ros"/>
+  <arg name="export_dir"  default="$(env HOME)/npm_map_exports"/>
+  <arg name="frame"       default="world"/>
+  <arg name="voxel"       default="0.01"/>
+  <!-- 0 = unlimited. rtabmap-export's own default is 4 m, the same crop that makes
+       the RViz MapCloud look centre-cropped. -->
+  <arg name="max_range"   default="0.0"/>
+  <arg name="decimation"  default="1"/>
+  <arg name="retention"   default="10"/>
+
+  <arg name="serve"       default="true"/>
+  <arg name="bind"        default="127.0.0.1"/>
+  <arg name="port"        default="8008"/>
+
+  <arg name="export_on_start" default="false"/>
+
+  <node pkg="npm_launch" type="export_map_laz.py" name="map_laz_export" output="screen"
+        args="$(eval '--ros --export-on-start' if export_on_start else '--ros')">
+    <param name="db"         value="$(arg db)"       if="$(eval db != '')"/>
+    <param name="db_dir"     value="$(arg db_dir)"/>
+    <param name="export_dir" value="$(arg export_dir)"/>
+    <param name="frame"      value="$(arg frame)"/>
+    <param name="voxel"      value="$(arg voxel)"/>
+    <param name="max_range"  value="$(arg max_range)"/>
+    <param name="decimation" value="$(arg decimation)"/>
+    <param name="retention"  value="$(arg retention)"/>
+  </node>
+
+  <node if="$(arg serve)" pkg="npm_launch" type="map_http_server.py"
+        name="map_http_server" output="screen" args="--ros">
+    <param name="export_dir" value="$(arg export_dir)"/>
+    <param name="bind"       value="$(arg bind)"/>
+    <param name="port"       value="$(arg port)"/>
+  </node>
+</launch>

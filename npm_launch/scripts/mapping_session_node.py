@@ -75,6 +75,28 @@ class MappingSession(object):
         self.push_key = os.path.expanduser(rospy.get_param("~push_key", "~/.ssh/npm_map_push"))
         self.push_retries = int(rospy.get_param("~push_retries", 3))
         self.push_io_timeout = int(rospy.get_param("~push_io_timeout", 60))
+        # AUTO_SEGMENT (wiki/15): segment + close + activate the orbited object, on this PC
+        self.auto_segment = bool(rospy.get_param("~auto_segment", False))
+        self.object_frame = rospy.get_param("~object_frame", "object_link")
+        self.object_body_frame = rospy.get_param("~object_body_frame", "")
+        self.object_calib = os.path.expanduser(rospy.get_param("~object_calib", ""))
+        self.object_name = rospy.get_param("~object_name", "object")
+        self.object_profile = os.path.expanduser(rospy.get_param("~object_profile", ""))
+        self.close_shape = rospy.get_param("~close_shape", "general")
+        self.segments_dir = os.path.expanduser(
+            rospy.get_param("~segments_dir", os.path.join(self.export_dir, "segments")))
+        self.models_dir = os.path.expanduser(rospy.get_param("~models_dir", "~/npm_object_models"))
+        self.activate_model = bool(rospy.get_param("~activate_model", True))
+        self.pose_period = float(rospy.get_param("~object_pose_period", 0.1))
+        self.max_spread_m = float(rospy.get_param("~object_max_spread_m", 0.01))
+        self.max_spread_deg = float(rospy.get_param("~object_max_spread_deg", 1.0))
+        self.normalize_python = rospy.get_param("~normalize_python", "")
+        self.object_samples = collections.deque(maxlen=50000)
+        self.body_samples = collections.deque(maxlen=50000)
+        self.viz = None
+        if self.auto_segment:
+            import segment_viz
+            self.viz = segment_viz.ModelPublisher()
 
         self.session_id = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
         self.status = {"session_id": self.session_id, "mode": self.mode, "state": "WAIT_ARM",
@@ -132,6 +154,87 @@ class MappingSession(object):
             self.armed = True
             self._publish("MAPPING", message="armed: robot moved %.2f m" % self.arm_distance)
 
+    def _sample_object(self):
+        """world -> object_frame while MAPPING (the object must not move during the run).
+        ROS quaternions are xyzw; the samples are stored wxyz (CLAUDE.md)."""
+        self._sample_frame(self.object_frame, self.object_samples)
+        if self.object_body_frame:
+            self._sample_frame(self.object_body_frame, self.body_samples)
+
+    def _sample_frame(self, frame, out):
+        try:
+            tfs = self.tf.lookup_transform(self.world, frame, rospy.Time(0))
+        except tf2_ros.TransformException:
+            return
+        stamp = tfs.header.stamp.to_sec()
+        if out and stamp < out[-1][0] + self.pose_period:
+            return
+        t, q = tfs.transform.translation, tfs.transform.rotation
+        out.append((stamp, [t.x, t.y, t.z, q.w, q.x, q.y, q.z]))
+
+    def _write_samples(self, path, frame, samples):
+        with open(path, "w") as fh:
+            json.dump({"frame_id": self.world, "child_frame_id": frame,
+                       "order": "x y z qw qx qy qz",
+                       "stamps": [s[0] for s in samples],
+                       "samples": [s[1] for s in samples]}, fh)
+        return path
+
+    def run_auto_segment(self, session_dir, db, laz):
+        import auto_segment
+        argv = ["--laz", laz, "--export-dir", self.export_dir, "--name", self.object_name,
+                "--segments-dir", self.segments_dir, "--shape", self.close_shape,
+                "--world-frame", self.world, "--object-frame", self.object_frame,
+                "--max-spread-m", str(self.max_spread_m),
+                "--max-spread-deg", str(self.max_spread_deg)]
+        if self.object_profile:
+            argv += ["--profile", self.object_profile]
+        if self.activate_model:
+            argv += ["--activate", self.models_dir]
+        if self.normalize_python:
+            argv += ["--normalize-python", self.normalize_python]
+        if self.object_calib:
+            argv += ["--calib", self.object_calib]
+            if self.body_samples:
+                argv += ["--body-samples", self._write_samples(
+                    os.path.join(session_dir, "object_body_samples.json"),
+                    self.object_body_frame, self.body_samples)]
+            else:
+                rospy.logwarn("mapping_session: no %s -> %s TF while mapping; the association "
+                              "derives the body pose from %s and the calib", self.world,
+                              self.object_body_frame or "<object_body_frame unset>",
+                              self.object_frame)
+        if self.object_samples:
+            argv += ["--pose-samples", self._write_samples(
+                os.path.join(session_dir, "object_pose_samples.json"), self.object_frame,
+                self.object_samples)]
+            seed = "mocap %s (%d samples)" % (self.object_frame, len(self.object_samples))
+        elif self.object_calib and self.body_samples:
+            seed = "mocap %s * calib (%d samples)" % (self.object_body_frame,
+                                                       len(self.body_samples))
+        else:
+            rospy.logwarn("mapping_session: no %s -> %s TF while mapping; seeding from the "
+                          "orbit centre", self.world, self.object_frame)
+            argv += ["--orbit-db", db]
+            seed = "orbit centre"
+        self._publish("AUTO_SEGMENT", message=seed)
+        report, seg_dir = auto_segment.run(auto_segment.build_parser().parse_args(argv))
+        model_dir = os.path.join(seg_dir, "model")
+        cl = report.get("closure", {})
+        result = {"ok": True, "segment": seg_dir, "model": model_dir,
+                  "activated": self.activate_model,
+                  "closure": {k: cl.get(k) for k in (
+                      "mode", "mesh", "upright", "tilt_deg", "radius_fit", "height_fit", "lids",
+                      "closed", "stitched_area_frac", "added_area_frac", "axis_check",
+                      "pose_source")}}
+        if report.get("assoc"):
+            a = report["assoc"]
+            result["assoc"] = {k: a.get(k) for k in ("ok", "fitness", "rmse", "delta_m",
+                                                     "delta_deg", "body_frame")}
+        if self.viz is not None:
+            self.viz.publish(model_dir)
+        return result
+
     def _still_since(self):
         if not self.samples:
             return None
@@ -157,6 +260,8 @@ class MappingSession(object):
     def wait_for_end(self):
         while not rospy.is_shutdown():
             self._sample()
+            if self.armed and self.auto_segment:
+                self._sample_object()
             if self.armed:
                 still = self._still_since()
                 if self.mode == "bag":
@@ -263,6 +368,19 @@ class MappingSession(object):
             stem = meta["stem"]
             self.status.update(db=db, laz=laz, sha256=meta["sha256"],
                                point_count=meta["point_count"])
+
+            if self.auto_segment:
+                # A refusal does not fail the session: the map is exported and pushed as
+                # usual, and the manual GUI (wiki/13) remains the fallback.
+                try:
+                    result = self.run_auto_segment(session_dir, db, laz)
+                    self._publish("AUTO_SEGMENT_DONE", auto_segment=result,
+                                  message=result["model"])
+                except Exception as exc:  # noqa: BLE001 - report every refusal / crash
+                    rospy.logerr("mapping_session: AUTO_SEGMENT refused: %s", exc)
+                    self._publish("AUTO_SEGMENT_FAILED", auto_segment={"ok": False,
+                                                                       "reason": str(exc)},
+                                  message=str(exc))
 
             if self.push:
                 self._publish("PUSH", message="%s:%s" % (self.push_host, self.push_dir))

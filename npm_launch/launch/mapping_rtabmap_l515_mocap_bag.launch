@@ -1,0 +1,125 @@
+<!--
+  RTAB-Map RGB-D mapping from an L515 bag, with OptiTrack mocap as odometry.
+
+    roslaunch npm_launch mapping_rtabmap_l515_mocap_bag.launch
+    roslaunch npm_launch mapping_rtabmap_l515_mocap_bag.launch bag:="$(ls /path/*.bag | tr '\n' ' ')"
+
+  TF tree:
+    rtabmap_map -> world -> mocap_world -> spot_body_mocap -> l515_link -> l515_*_optical_frame
+      rtabmap_map -> world             RTAB-Map (map correction; identity when trust_mocap)
+      world -> mocap_world             bag /tf_static (optitrack_bringup.launch)
+      mocap_world -> spot_body_mocap   bag /tf, ~120 Hz (mocap_node) = the odometry
+      spot_body_mocap -> l515_link     l515_mocap_calib hand-eye result (camera_link_extrinsic)
+      l515_link -> optical frames      bag /tf_static (realsense driver)
+  RTAB-Map reads odometry straight from TF (odom_frame_id = world), so no twist / Kalman
+  filter is needed: it only looks up the pose at each image stamp.
+
+  trust_mocap:=true    the map is posed by mocap alone: no ICP link refinement, no proximity
+                       or loop closures, odometry variance ~1 mm / ~0.06 deg. Any map error is then
+                       extrinsic or time-offset error, not SLAM drift.
+  trust_mocap:=false   keeps RTAB-Map's loop closures / ICP refinement, held near mocap by
+                       the tight variance. Use it to check whether the graph wants to move
+                       away from mocap (a sign of extrinsic error).
+
+  time_offset:=true    the bag's /tf is routed through tf_time_shift_node, which re-stamps
+                       spot_body_mocap by the calibrated td (time_offset.td_ms in calib_file)
+                       so mocap and image clocks line up. Off in v1.
+-->
+<launch>
+  <arg name="bag_dir"   default="/media/ssd/rosbags/npm/l515_drum_calib_mount"/>
+  <arg name="bag"       default="$(arg bag_dir)/npm_2026-11-18-10-50-19_0.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-50-35_1.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-50-43_2.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-50-51_3.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-51-00_4.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-51-08_5.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-51-16_6.bag
+                                 $(arg bag_dir)/npm_2026-11-18-10-51-24_7.bag"/>
+  <!-- ~540 MB/s of bag at 1x; 0.5 keeps the SSD and RTAB-Map ahead of the clock -->
+  <arg name="rate"      default="0.5"/>
+  <arg name="start"     default="0.0"/>
+  <arg name="duration"  default="0.0"/>
+  <arg name="delay"     default="3.0"/>
+  <arg name="loop"      default="false"/>
+
+  <arg name="camera"        default="l515"/>
+  <!-- The hand-eye calibration was solved on the rectified color (D = 0 camera_info). -->
+  <arg name="rgb_image"     default="color/image_rect_color"/>
+  <arg name="depth_image"   default="aligned_depth_to_color/image_raw"/>
+  <arg name="rectify_depth" default="false"/>   <!-- see includes/l515_bag_play.launch.xml -->
+
+  <arg name="world_frame"   default="world"/>
+  <arg name="mocap_body"    default="spot_body_mocap"/>
+  <arg name="map_frame_id"  default="rtabmap_map"/>
+  <arg name="calib_file"    default="$(find l515_mocap_calib)/config/l515_mocap_calib.yaml"/>
+
+  <arg name="trust_mocap"   default="true"/>
+  <arg name="time_offset"   default="false"/>
+
+  <arg name="database_path" default="~/.ros/rtabmap_l515_mocap.db"/>
+  <arg name="args"          default="-d"/>
+  <arg name="localization"  default="false"/>
+  <arg name="rtabmap_viz"   default="false"/>
+  <arg name="rviz"          default="true"/>
+  <!-- Fixed Frame = rtabmap_map (the stock rgbd.rviz uses `map`, which does not exist here) -->
+  <arg name="rviz_cfg"      default="$(find npm_launch)/rviz/rtabmap_l515.rviz"/>
+  <arg name="decimation"    default="2"/>
+  <arg name="approx_sync"   default="false"/>
+  <arg name="approx_sync_max_interval" default="0.02"/>
+
+  <!-- Mocap: ~1 mm / ~0.06 deg std when trusted; Spot-odom level otherwise -->
+  <arg name="odom_variance" value="$(eval 1e-6 if trust_mocap else 0.0005)"/>
+
+  <!-- time_offset: bag /tf -> /tf_bag_unused -> tf_time_shift_node -> /tf -->
+  <include file="$(find npm_launch)/launch/includes/l515_bag_play.launch.xml">
+    <arg name="camera"        value="$(arg camera)"/>
+    <arg name="bag"           value="$(arg bag)"/>
+    <arg name="rate"          value="$(arg rate)"/>
+    <arg name="start"         value="$(arg start)"/>
+    <arg name="duration"      value="$(arg duration)"/>
+    <arg name="delay"         value="$(arg delay)"/>
+    <arg name="loop"          value="$(arg loop)"/>
+    <arg name="bag_tf"        value="$(eval not time_offset)"/>
+    <arg name="rectify_depth" value="$(arg rectify_depth)"/>
+  </include>
+
+  <node if="$(arg time_offset)" pkg="l515_mocap_calib" type="tf_time_shift_node.py"
+        name="tf_time_shift" output="screen">
+    <param name="in_topic"   value="/tf_bag_unused"/>
+    <param name="out_topic"  value="/tf"/>
+    <param name="calib_file" value="$(arg calib_file)"/>
+    <rosparam param="child_frames" subst_value="true">[$(arg mocap_body)]</rosparam>
+  </node>
+
+  <!-- spot_body_mocap -> l515_link -->
+  <include file="$(find l515_mocap_calib)/launch/camera_extrinsic.launch">
+    <arg name="calib_file" value="$(arg calib_file)"/>
+  </include>
+
+  <include file="$(find npm_launch)/launch/mapping_rtabmap_l515.launch">
+    <arg name="use_sim_time"    value="true"/>
+    <arg name="camera"          value="$(arg camera)"/>
+    <arg name="rgb_image"       value="$(arg rgb_image)"/>
+    <arg name="depth_image"     value="$(arg depth_image)"/>
+    <!-- "spot" mode = odometry from TF; here the TF is mocap, not Spot -->
+    <arg name="odom_source"     value="spot"/>
+    <arg name="spot_odom_frame" value="$(arg world_frame)"/>
+    <arg name="spot_body_frame" value="$(arg mocap_body)"/>
+    <arg name="body_to_camera"  value=""/>
+    <arg name="map_frame_id"    value="$(arg map_frame_id)"/>
+    <arg name="odom_tf_linear_variance"  value="$(arg odom_variance)"/>
+    <arg name="odom_tf_angular_variance" value="$(arg odom_variance)"/>
+    <arg name="neighbor_link_refining"   value="$(eval 'false' if trust_mocap else 'true')"/>
+    <arg name="proximity_by_space"       value="$(eval 'false' if trust_mocap else 'true')"/>
+    <arg name="kp_max_features"          value="$(eval -1 if trust_mocap else 500)"/>
+    <arg name="database_path"   value="$(arg database_path)"/>
+    <arg name="args"            value="$(arg args)"/>
+    <arg name="localization"    value="$(arg localization)"/>
+    <arg name="rtabmap_viz"     value="$(arg rtabmap_viz)"/>
+    <arg name="rviz"            value="$(arg rviz)"/>
+    <arg name="rviz_cfg"        value="$(arg rviz_cfg)"/>
+    <arg name="decimation"      value="$(arg decimation)"/>
+    <arg name="approx_sync"     value="$(arg approx_sync)"/>
+    <arg name="approx_sync_max_interval" value="$(arg approx_sync_max_interval)"/>
+  </include>
+</launch>

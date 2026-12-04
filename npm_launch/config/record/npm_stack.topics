@@ -1,0 +1,28 @@
+# NPM pipeline state, no camera payload. Pairs with a separate l515 bag or
+# with the mocap-only replay in npm_rosbag_replay.launch.
+
+/npm/observation
+/npm/prev_action
+/npm/infer
+/npm/push_command
+/npm/push_command_active
+/npm/push_result
+/npm/macro_state
+/npm/object_state
+/npm/object_odom
+/npm/served_object_state
+/npm/standoff_pose
+/npm/ee_force
+/npm/model_info
+/npm/executor/phase
+
+# markers / clouds for rviz playback
+/npm/debug/object_mesh
+/npm/debug/object_trajectory
+/npm/debug/settled_snapshots
+/npm/debug/obs_cloud
+/npm/debug/obs_normals
+/npm/debug/state_markers
+
+/tf
+/tf_static
