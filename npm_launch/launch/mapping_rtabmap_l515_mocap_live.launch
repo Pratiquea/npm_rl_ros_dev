@@ -53,22 +53,17 @@
   <arg name="push_user"     default=""/>
   <arg name="push_dir"      default="."/>
   <arg name="push_key"      default="$(env HOME)/.ssh/npm_map_push"/>
-  <!-- AUTO_SEGMENT (wiki/15): segment, close and activate the orbited object on this PC.
-       Needs world -> object_frame on /tf while mapping (PC: optitrack_bringup object:=drum);
-       without it the orbit centre seeds the crop. -->
   <arg name="auto_segment"   default="false"/>
   <arg name="object_name"    default="drum"/>
   <arg name="object_profile" default="$(find npm_launch)/config/objects/$(arg object_name).yaml"/>
   <arg name="object_frame"   default="object_link"/>
-  <!-- Hybrid model (wiki/14): build in the scan frame, then associate to the rigid body
-       using its CAD link calib. object_assoc:=false = legacy (model in object_link). -->
   <arg name="object_assoc"      default="true"/>
   <arg name="object_body_frame" default="$(arg object_name)"/>
   <arg name="object_calib"      default="$(find npm_calib)/config/$(arg object_name)_calib.yaml"/>
-  <arg name="close_shape"    default="general"/>   <!-- general | cylinder (upright only) -->
+  <arg name="close_shape"    default="general"/>
   <arg name="models_dir"     default="$(env HOME)/npm_object_models"/>
   <arg name="activate_model" default="true"/>
-  <arg name="normalize_python" default=""/>        <!-- python >= 3.10 + open3d; "" = ingest default -->
+  <arg name="normalize_python" default=""/>
 
   <group if="$(arg is_bag)">
     <include file="$(find npm_launch)/launch/includes/l515_bag_play.launch.xml">
