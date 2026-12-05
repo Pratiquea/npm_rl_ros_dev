@@ -2,6 +2,11 @@
   <arg name="spot_bridge" default="true"/>
   <arg name="object" default="parallelopiped"/>
   <arg name="object_extrinsic" default="true"/>
+  <!-- <body> -> object_link extrinsic. CAD calib by default; npm_stack model:=seg passes the
+       segment association's object_calib.yaml. -->
+  <arg name="calib_file" default="$(find npm_calib)/config/$(arg object)_calib.yaml"/>
+  <!-- true: refuse to publish an identity fallback (npm_stack model:=seg sets it) -->
+  <arg name="require_calibrated" default="false"/>
   <arg name="mocap_tf_topic" default="/tf"/>
 
   <group>
@@ -22,8 +27,8 @@
 
   <node pkg="npm_calib" type="object_extrinsic_node.py"
         name="object_extrinsic" output="screen" if="$(arg object_extrinsic)">
-    <param name="calib_file"
-           value="$(find npm_calib)/config/$(arg object)_calib.yaml"/>
+    <param name="calib_file" value="$(arg calib_file)"/>
+    <param name="require_calibrated" value="$(arg require_calibrated)"/>
     <param name="parent_frame" value="$(arg object)"/>
     <param name="child_frame" value="object_link"/>
   </node>

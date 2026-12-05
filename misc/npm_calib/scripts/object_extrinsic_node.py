@@ -34,7 +34,20 @@ def main():
     parent = rospy.get_param("~parent_frame", ocl.DEFAULT_PARENT)
     child = rospy.get_param("~child_frame", ocl.DEFAULT_CHILD)
 
+    # model:=seg (wiki/14): an identity fallback would pair the segmented npz with a wrong
+    # link pose, so a missing / uncalibrated / mismatched file is fatal instead.
+    require = bool(rospy.get_param("~require_calibrated", False))
+
     T, meta = ocl.load_calib(calib_file)
+    problem = ocl.frame_mismatch(meta, parent, child) or (
+        None if meta.get("calibrated") else ("file missing" if meta.get("missing")
+                                             else "calibrated: false"))
+    if require and problem:
+        rospy.logfatal("object_extrinsic: %s unusable (%s) and ~require_calibrated is set: "
+                       "not publishing %s -> %s. Run associate_segment.py / auto_segment "
+                       "--calib for this model (wiki/14).", calib_file, problem, parent, child)
+        rospy.signal_shutdown("uncalibrated object extrinsic")
+        return
 
     mismatch = ocl.frame_mismatch(meta, parent, child)
     if mismatch:

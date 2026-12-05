@@ -2,8 +2,25 @@ object_body: drum
 object_parent_frame: drum                  # Motive pivot frame
 object_pose_topic: /mocap_node/drum/pose   # rigid-body pose, frame mocap_world
 
-npz_path: $(env HOME)/gits/nonprehensile_object_manipulation/dataset/primitives/Drum/Drum.npz
+npz_path: $(find npm_launch)/models/Drum/Drum.npz
 pcl_resample:
-  mesh_path: $(env HOME)/gits/nonprehensile_object_manipulation/dataset/primitives/Drum/Drum_outer.obj  
+  mesh_path: $(find npm_launch)/models/Drum/Drum_outer.obj
 snapshot:
-  mesh_path: $(env HOME)/gits/nonprehensile_object_manipulation/dataset/primitives/Drum/Drum_outer.obj
+  mesh_path: $(find npm_launch)/models/Drum/Drum_outer.obj
+
+segment:
+  radius: 0.295          # m
+  height: 0.93           # m
+  crop_margin: 0.10      # m added on every side of the pose-centred crop box
+  size_tol:              # m, |fit - expected| above this is refused
+    radius: 0.05
+    height: 0.08         # checked only when upright (a lying drum's floor side is unseen)
+  tilt_max_deg: 10.0     # axis vs world z (sign-free); above it: no lids, stitch instead
+  axis_agree_deg: 5.0    # scan cylinder axis vs mocap axis; above it:
+  cad_mesh: $(find npm_launch)/models/Drum/Drum_outer.obj
+  symmetry_axis: [0, 0, 1]   # link frame; rotation about it is taken from mocap
+  assoc:                     # gates on the link correction vs npm_calib drum_calib.yaml
+    min_fitness: 0.6
+    max_rmse: 0.008          # m
+    max_dt: 0.02             # m
+    max_dr_deg: 5.0

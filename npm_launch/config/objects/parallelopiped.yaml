@@ -3,3 +3,8 @@ object_parent_frame: parallelopiped                  # Motive pivot frame
 object_pose_topic: /mocap_node/parallelopiped/pose   # rigid-body pose, frame mocap_world
 
 npz_path: $(find npm_launch)/models/Paralelopiped/Paralelopiped.npz
+
+# hybrid model (associate_segment.py, wiki/14). No auto_segment closure profile (radius /
+# height are cylinder-only): ingest a GUI segment, then associate it.
+segment:
+  cad_mesh: $(find npm_launch)/models/Paralelopiped/Paralelopiped.obj
