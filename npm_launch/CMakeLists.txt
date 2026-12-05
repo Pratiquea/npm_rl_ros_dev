@@ -165,7 +165,26 @@ include_directories(
 catkin_install_python(PROGRAMS
   scripts/mocap_spot_bridge_node.py
   scripts/mesh_remap_node.py
+  scripts/export_map_laz.py
+  scripts/extract_bag_path.py
+  scripts/path_replay_node.py
+  scripts/mapping_session_node.py
+  scripts/map_segment_lib.py
+  scripts/segment_map_volume.py
+  scripts/segment_gui3d.py
+  scripts/ingest_segment.py
+  scripts/associate_segment.py
+  scripts/segment_assoc_lib.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
+
+install(PROGRAMS
+  scripts/record.sh
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
+
+install(DIRECTORY config launch rviz
+  DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )
 
 ## Mark executables for installation
